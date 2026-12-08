@@ -85,7 +85,7 @@ def blackjack_mesa_png(players: list[dict[str, Any]], *, title: str = "FIM DO TO
             cx += 60
         delta = int(p.get("delta", 0))
         total = p.get("total")
-        right = f"🪙 {'+' if delta >= 0 else ''}{delta}"
+        right = f"{'+' if delta >= 0 else ''}{delta} fichas"
         if total is not None:
             right += f"  ·  {total} pts"
         d.text((width - 84, y + 53), right, font=font(26), fill=WHITE, anchor="rm")
