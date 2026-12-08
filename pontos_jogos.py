@@ -110,24 +110,33 @@ def plus(n: int) -> str:
 
 
 def rules_lines(cfg: dict[str, Any] | None = None) -> list[str]:
+    """Texto do /regras: 1 jogo por linha, em blocos (futebol / 21 / cassino / palavras / rápidos).
+
+    Antes eram 10 linhas com 2–3 jogos cada, fichas/pontos/prêmio misturados — a fonte do
+    "muito feio". O futebol dá até 2 pts por partida (resultado + gols), e isso agora está
+    escrito; o teto diz que o bolão fica fora dele."""
     v = values(cfg or store.DEFAULT_CONFIG)
     t = cap(cfg or store.DEFAULT_CONFIG)
     def p(n: int) -> str:
         return f"<b>{n} ponto{'s' if n != 1 else ''}</b>" if n else "sem pontos"
     lines = [
-        f"• 🔤 Acerte a palavra: {p(v['termo'])} para quem acerta"
+        "🏅 <b>Pontos dos jogos</b> (vão para o ranking do bolão — /pontos, /ranking)",
+        f"⚽ Futebol: {p(v['futebol'])} por palpite certo — resultado <b>e</b> gols valem {p(v['futebol'])} cada "
+        f"(máx. {2 * v['futebol']} por partida) · campeão do campeonato: {p(v['futebol_campeao'])}",
+        f"🃏 Torneio de 21: {p(v['blackjack'])} para o campeão",
+        f"💣 Mines: {p(v['mines'])} para quem juntar mais diamantes",
+        f"🎲 Bac Bo: {p(v['bacbo'])} por palpite certo",
+        f"🔤 Acerte a palavra: {p(v['termo'])}"
         + (f" (+{v['termo_bonus']} se for em até 3 tentativas)" if v["termo_bonus"] else ""),
-        f"• 🧩 Palavras escondidas e ✏️ Cruzadinha: {p(v['ocultas'])} / {p(v['cruzadinha'])} por palavra revelada",
-        f"• ⚽ Quiz: {p(v['quiz'])} por resposta certa" + (f" (+{v['quiz_bonus']} para o mais rápido)" if v["quiz_bonus"] else ""),
-        f"• 🔀 Palavra embaralhada: {p(v['anagrama'])} · 🪢 Forca: {p(v['forca'])} · 🧮 Conta rápida: {p(v['conta'])}",
-        f"• 🔢 Adivinhe o número: {p(v['numero_exato'])} se acertar na mosca, {p(v['numero'])} para quem chegar mais perto",
-        f"• ⌨️ Quem digita primeiro: {p(v['digita'])} · 🎲 Duelo de dados: {p(v['dado'])} · 😎 Adivinhe o emoji: {p(v['emoji'])}",
-        f"• 🧐 Verdadeiro ou falso: {p(v['vf'])} por resposta certa · 🤞 Par ou ímpar: {p(v['parimpar'])} (precisa de 2+ jogadores)",
-        f"• 🔐 Número secreto: {p(v['secreto'])} · ⚽ Futebol: {p(v['futebol'])} por palpite certo "
-        f"(campeão do campeonato: {p(v['futebol_campeao'])}) · 🃏 21: {p(v['blackjack'])} para o campeão",
-        f"• 💣 Mines: {p(v['mines'])} para quem juntar mais diamantes · 🎲 Bac Bo: {p(v['bacbo'])} por palpite certo "
-        "(🪙 fichas são só do jogo; não valem nada fora dele)",
-        (f"• Jogos dão no máximo <b>{t} pontos por pessoa por dia</b>." if t else "• Jogos: sem teto diário."),
+        f"🧩 Palavras escondidas / ✏️ Cruzadinha: {p(v['ocultas'])} / {p(v['cruzadinha'])} por palavra",
+        f"⚽ Quiz: {p(v['quiz'])} por acerto" + (f" (+{v['quiz_bonus']} para o mais rápido)" if v["quiz_bonus"] else ""),
+        f"🔀 Palavra embaralhada: {p(v['anagrama'])} · 🪢 Forca: {p(v['forca'])} · 🧮 Conta rápida: {p(v['conta'])}",
+        f"🔢 Adivinhe o número: {p(v['numero'])} (na mosca: {p(v['numero_exato'])}) · "
+        f"⌨️ Quem digita primeiro: {p(v['digita'])} · 🎲 Duelo de dados: {p(v['dado'])}",
+        f"🧐 Verdadeiro ou falso: {p(v['vf'])} · 🤞 Par ou ímpar: {p(v['parimpar'])} · "
+        f"😎 Adivinhe o emoji: {p(v['emoji'])} · 🔐 Número secreto: {p(v['secreto'])}",
+        (f"📏 <b>Teto: {t} pontos por pessoa por dia</b> (só jogos — o bolão não entra no teto)." if t else "📏 Jogos: sem teto diário."),
+        "🪙 Fichas são só do jogo e não valem nada fora dele.",
     ]
     return lines
 

@@ -89,6 +89,17 @@ class TestAward(GBase):
         self.assertIn("Jogos do grupo", txt)
         self.assertIn("20 pontos por pessoa por dia", txt)
 
+    def test_rules_lines_explain_football_and_cap(self):
+        # Textos longos (§c): futebol explica resultado+gols; teto diz que o bolão fica fora.
+        lines = pj.rules_lines(store.group_config(self.conn, GROUP_B))
+        fut = next(ln for ln in lines if ln.startswith("⚽ Futebol"))
+        self.assertIn("resultado", fut)
+        self.assertIn("gols valem", fut)
+        self.assertIn("máx. 2 por partida", fut)
+        teto = next(ln for ln in lines if ln.startswith("📏"))
+        self.assertIn("20 pontos por pessoa por dia", teto)
+        self.assertIn("o bolão não entra no teto", teto)
+
 
 class TestPontosNosJogos(GBase):
     def test_termo_win_with_bonus_once(self):

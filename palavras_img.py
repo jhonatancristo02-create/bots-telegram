@@ -356,3 +356,125 @@ def forca_png(theme: str, word: str, guessed: list[str], wrong: list[str], *, ma
             _rrect(d, box, EMPTY_FILL, 12, outline=EMPTY_LINE, width=3)
         x += tile + gap
     return _png(img)
+
+
+# ---------------------------------------------------------------------------
+# Pódio / resultado (fim de rodada)
+# ---------------------------------------------------------------------------
+
+MEDAL_FILL = {1: (212, 175, 55), 2: (192, 192, 192), 3: (205, 127, 50)}
+
+
+def _rank_badge(d: ImageDraw.ImageDraw, x: int, y: int, rank: int, r: int = 26) -> None:
+    fill = MEDAL_FILL.get(rank, PANEL)
+    d.ellipse((x - r, y - r, x + r, y + r), fill=fill)
+    d.text((x, y + 1), str(rank), font=font(28), fill=(18, 19, 23), anchor="mm")
+
+
+def podio_png(title: str, rows: list[dict[str, Any]], *, subtitle: str = "") -> bytes:
+    """Pódio de fim de rodada: top 3 em destaque + resto compacto.
+
+    rows: [{"name": "Ana", "detail": "3 palavras", "pts": 3}] já ordenados (1º primeiro).
+    Sem emoji no desenho (a fonte não tem glifo): medalha = círculo dourado/prata/bronze + nº."""
+    width = 900
+    top = rows[:3]
+    rest = rows[3:8]
+    row_h = 64
+    height = 148 + len(top) * 96 + (len(rest) * row_h if rest else 0) + 40
+    img = Image.new("RGB", (width, height), BG)
+    d = ImageDraw.Draw(img)
+    y = _header(d, width, title, subtitle)
+    for i, r in enumerate(top, start=1):
+        box = (60, y, width - 60, y + 84)
+        _rrect(d, box, PANEL, 14, width=0)
+        _rank_badge(d, 108, y + 42, i)
+        d.text((150, y + 42), safe_name(r.get("name"), 16), font=font(30), fill=WHITE, anchor="lm")
+        right = (r.get("detail") or "") + (f"  ·  +{r['pts']} pts" if r.get("pts") else "")
+        d.text((width - 84, y + 42), right, font=font(24), fill=MUTED, anchor="rm")
+        y += 96
+    for i, r in enumerate(rest, start=4):
+        d.text((84, y + row_h / 2), f"{i}º", font=font(24), fill=MUTED, anchor="lm")
+        d.text((150, y + row_h / 2), safe_name(r.get("name"), 16), font=font(26), fill=WHITE, anchor="lm")
+        right = (r.get("detail") or "") + (f"  ·  +{r['pts']} pts" if r.get("pts") else "")
+        d.text((width - 84, y + row_h / 2), right, font=font(22), fill=MUTED, anchor="rm")
+        y += row_h
+    return _png(img)
+
+
+def resultado_png(title: str, big: str, *, winner: str | None = None, subtitle: str = "") -> bytes:
+    """Card de resultado: um número/dado em destaque grande + vencedor.
+
+    big: o número secreto, o número sorteado ou o dado vencedor (só texto — sem emoji)."""
+    width = 900
+    height = 148 + 190 + (70 if winner else 0) + 40
+    img = Image.new("RGB", (width, height), BG)
+    d = ImageDraw.Draw(img)
+    y = _header(d, width, title, subtitle)
+    box = (width // 2 - 110, y + 10, width // 2 + 110, y + 170)
+    _rrect(d, box, ACCENT, 20, width=0)
+    _center(d, box, str(big), 110, (18, 19, 23))
+    if winner:
+        d.text((width / 2, y + 210), f"Vencedor: {safe_name(winner, 18)}", font=font(30), fill=WHITE, anchor="mm")
+    return _png(img)
+
+
+def digita_png(show: str, *, title: str = "QUEM DIGITA PRIMEIRO") -> bytes:
+    """A frase/código do digita em imagem grande — muito mais legível no celular que
+    <code> pequeno, e a frase não se perde no scroll do grupo."""
+    width = 900
+    text = (show or "").strip()
+    img = Image.new("RGB", (width, 148 + 190 + 40), BG)
+    d = ImageDraw.Draw(img)
+    y = _header(d, width, title, "Digite exatamente isto no grupo — o primeiro leva!")
+    if " " in text:
+        # frase: quebra em linhas com fonte grande
+        words = text.split()
+        lines: list[str] = []
+        cur = ""
+        for w in words:
+            trial = f"{cur} {w}".strip()
+            if d.textlength(trial, font=font(46)) <= width - 140:
+                cur = trial
+            else:
+                if cur:
+                    lines.append(cur)
+                cur = w
+        if cur:
+            lines.append(cur)
+        lines = lines[:3]
+        ly = y + 20
+        for line in lines:
+            d.text((width / 2, ly + 40), line, font=font(46), fill=WHITE, anchor="mm")
+            ly += 64
+    else:
+        _tiles_row(d, list(text.upper()), y + 20, width, YELLOW)
+    return _png(img)
+
+
+def secreto_barra_png(lo: int, hi: int, *, low: int = 1, high: int = 250, secret: int | None = None) -> bytes:
+    """Barra 1–250 com a faixa atual [lo, hi] destacada. No fim (secret), marca o número."""
+    width = 900
+    height = 148 + 190 + 40
+    img = Image.new("RGB", (width, height), BG)
+    d = ImageDraw.Draw(img)
+    y = _header(d, width, "NÚMERO SECRETO", f"Está entre {lo} e {hi}" if secret is None else f"O número era {secret}")
+    x0, x1 = 90, width - 90
+    by = y + 80
+    span = max(1, high - low)
+
+    def _x(v: int) -> float:
+        return x0 + (min(max(v, low), high) - low) / span * (x1 - x0)
+
+    d.rounded_rectangle((x0, by - 16, x1, by + 16), radius=16, fill=PANEL)
+    fx0, fx1 = _x(int(lo)), _x(int(hi))
+    if fx1 > fx0:
+        d.rounded_rectangle((fx0, by - 16, fx1, by + 16), radius=16, fill=ACCENT)
+    for v in (low, high):
+        d.text((_x(v), by + 52), str(v), font=font(24), fill=MUTED, anchor="mm")
+    d.text((_x(int(lo)), by - 52), str(lo), font=font(28), fill=WHITE, anchor="mm")
+    d.text((_x(int(hi)), by - 52), str(hi), font=font(28), fill=WHITE, anchor="mm")
+    if secret is not None:
+        sx = _x(int(secret))
+        d.ellipse((sx - 12, by - 12, sx + 12, by + 12), fill=(255, 255, 255))
+        d.text((sx, by - 52), str(secret), font=font(30), fill=(255, 210, 63), anchor="mm")
+    return _png(img)

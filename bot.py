@@ -118,7 +118,7 @@ GROUP_COMMANDS = {
     "regras", "palpite", "pontos", "ranking", "loja", "trocar", "todos", "marcar",
     "jogos", "placar", "config", "brincadeiras", "termo", "palavras", "cruzadinha", "chute",
     "quiz", "anagrama", "forca", "conta",
-    "numero", "digita", "dado", "vf", "emoji", "parimpar", "secreto",
+    "numero", "digita", "dado", "vf", "emoji", "parimpar", "secreto", "relampago",
     "registrar", "green", "red", "void", "historico", "tips", "tipsregistradas", "bilhetes",
 }
 COOLDOWN_EXEMPT = {"chute", "registrar", "green", "red", "void"}  # chutes do Termo não podem esperar o tempo entre comandos (senão o jogo não anda)
@@ -401,10 +401,9 @@ def ajuda_text(*, client: bool = False) -> str:
         "/loja — prêmios (sem dinheiro) e custos\n"
         "/trocar destaque — resgata um item da loja\n"
         "/brincadeiras — !vvv, .ppp, !pg e outras\n"
-        "/termo — Acerte a palavra · /chute palavra · /palavras — Palavras escondidas · /cruzadinha — Cruzadinha\n"
-        "/quiz — Quiz · /anagrama — Palavra embaralhada · /forca — Forca · /conta — Conta rápida (jogos dão pontos)\n"
-        "/numero — Adivinhe o número de 1 a 100 · /digita — Quem digita primeiro · /dado — Duelo de dados · "
-        "/vf — Verdadeiro ou falso · /emoji — Adivinhe o emoji · /parimpar — Par ou ímpar (dão pontos)\n"
+        "🎯 Bolão: /jogos /placar /palpite /pontos /ranking /regras /loja\n"
+        "🎲 Jogos (dão pontos): /termo /palavras /cruzadinha /quiz /anagrama /forca /conta\n"
+        "⚡ Rápidos: /numero /digita /dado /vf /emoji /parimpar /secreto · /relampago (sorteia um, 30 s)\n"
         "/tips (/bilhetes) — tips registradas · /historico — acerto e lucro das tips\n"
         "💼 No privado: /carteira, /banca, /entrada, /green, /red, /void, /desfazer (só registra números)\n"
         "/todos — marca todo mundo que o bot já viu (só admin; pula admins e apaga em 5 min)\n"
@@ -783,19 +782,25 @@ def settle_game(conn, chat_id: int, row, *, persist: bool) -> tuple[list[str], d
         else:
             index_to_side = {0: "home", 1: "away"}
         start_local = row["start_local"]
+        start_dt = None
+        if start_local:
+            try:
+                start_dt = datetime.fromisoformat(str(start_local)[:19])
+            except ValueError:
+                start_dt = None
         for vote in store.votes_for_poll(conn, poll["poll_id"]):
             ids = json.loads(vote["option_ids"] or "[]")
             if not ids:
                 continue
-            created = vote["created_at"] or ""
-            if start_local and created[:19] >= str(start_local)[:19]:
+            if start_dt is not None:
+                # A1: voto depois do início do jogo não pontua — dá para votar vendo o jogo
+                # andar (a enquete ficava aberta) e levar 1 pt. Compara datetimes, não strings.
                 try:
-                    st = datetime.fromisoformat(str(start_local)[:19])
-                    ct = datetime.fromisoformat(str(created)[:19])
-                    if ct >= st + timedelta(hours=3):
-                        continue
+                    ct = datetime.fromisoformat(str(vote["created_at"] or "")[:19])
                 except ValueError:
-                    pass
+                    ct = None
+                if ct is not None and ct >= start_dt:
+                    continue
             if index_to_side.get(int(ids[0])) == winner:
                 uid = int(vote["user_id"])
                 if not persist or store.award_once(conn, chat_id, uid, 1, "enquete_vencedor", key, row["day"]):
@@ -827,6 +832,22 @@ def settle_game(conn, chat_id: int, row, *, persist: bool) -> tuple[list[str], d
     else:
         lines.append(f"• {scoreline} — ninguém pontuou neste jogo.")
     return lines, awarded
+
+
+def _close_poll_for_game(tg: Telegram, conn, chat_id: int, game_key: str) -> None:
+    """Fecha a enquete do jogo no Telegram (stopPoll) e marca closed=1 no banco.
+
+    A liquidação já descarta votos após o início (A1); fechar a enquete impede que
+    alguém vote depois do jogo encerrado. Falha em silêncio (enquete já fechada,
+    mensagem apagada ou dry-run) — nunca trava os resultados. Não faz commit."""
+    poll = store.poll_for_game(conn, chat_id, game_key)
+    if not poll or poll["closed"] or not poll["message_id"]:
+        return
+    try:
+        tg.stop_poll(chat_id, int(poll["message_id"]))
+    except Exception:  # noqa: BLE001
+        pass
+    store.close_poll(conn, poll["poll_id"])
 
 
 def week_bounds(d: date) -> tuple[date, date]:
@@ -893,6 +914,9 @@ def run_resultados(tg: Telegram, conn, d: date, *, persist: bool, groups: list[i
         for row in rows:
             ln, aw = settle_game(conn, chat_id, row, persist=persist)
             settle_lines.extend(ln)
+            if persist:
+                _close_poll_for_game(tg, conn, chat_id, row["game_key"])
+                conn.commit()
             if not persist:
                 for uid, pts in aw.items():
                     dry_awards[uid] = dry_awards.get(uid, 0) + pts
@@ -1313,7 +1337,7 @@ def handle_command(
             _marcar_todos(ctx, chat_id, reply_to)
         finally:
             ctx.todos_lock.release()
-    elif cmd in set(palavras.GAME_COMMANDS) | {"chute"}:
+    elif cmd in set(palavras.GAME_COMMANDS) | {"chute", "relampago"}:
         palavras.handle_command(
             ctx, chat_id, user, cmd, arg, reply_to=reply_to,
             can_manage=lambda: uid == ctx.owner_id or painel.allowed(ctx, uid) or is_admin(ctx, chat_id, uid))
@@ -1625,12 +1649,13 @@ PUBLIC_GROUP_BOT_COMMANDS = [
     {"command": "vf", "description": "Verdadeiro ou falso (jogo)"},
     {"command": "emoji", "description": "Adivinhe o emoji (jogo)"},
     {"command": "parimpar", "description": "Par ou ímpar (jogo)"},
+    {"command": "relampago", "description": "Desafio relâmpago (jogo)"},
     {"command": "tips", "description": "Tips registradas (bilhetes)"},
     {"command": "historico", "description": "Histórico das tips"},
 ]
 # Menu do GRUPO: só comandos de membro. Os jogos ficam no /painel do grupo (admins).
 GAME_MENU_COMMANDS = {"termo", "palavras", "cruzadinha", "quiz", "anagrama", "forca", "conta",
-                      "numero", "digita", "dado", "vf", "emoji", "parimpar", "secreto"}
+                      "numero", "digita", "dado", "vf", "emoji", "parimpar", "secreto", "relampago"}
 GROUP_MENU_COMMANDS = [c for c in PUBLIC_GROUP_BOT_COMMANDS if c["command"] not in GAME_MENU_COMMANDS]
 GROUP_PANEL_COMMAND = {"command": "painel", "description": "Painel de jogos (admins)"}
 PUBLIC_PRIVATE_BOT_COMMANDS = [

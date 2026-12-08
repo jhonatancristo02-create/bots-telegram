@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 import bot  # noqa: E402
 import cassino  # noqa: E402
+import cassino_img as cimg  # noqa: E402
 import dinamica  # noqa: E402
 import painel_grupo as pg  # noqa: E402
 import palavras  # noqa: E402
@@ -27,6 +28,7 @@ from tests.test_bot import ALICE, BRUNO, CAIO, DANI, GROUP_B, JHON, OWNER, RESEN
 from tests.test_palavras import PBase  # noqa: E402
 
 MONEY = re.compile(r"R\$|\breais\b|dinheiro|\bpix\b|saque|sacar", re.I)
+PNG = b"\x89PNG\r\n\x1a\n"
 
 
 def kb_of(params):
@@ -88,6 +90,43 @@ class TestUnits(unittest.TestCase):
         self.assertEqual(cassino.card_value(["A♠", "K♥"]), 21)
         self.assertEqual(cassino.card_value(["A♠", "A♥", "9♦"]), 21)
         self.assertEqual(cassino.card_value(["K♠", "Q♥", "5♦"]), 25)
+
+
+class TestDraw(unittest.TestCase):
+    def test_draw_reshuffles_when_deck_runs_out(self):
+        # C1: deck.pop() sem checagem travava o torneio com ~10+ jogadores.
+        state = {"deck": ["A♠"]}
+        self.assertEqual(cassino._draw(state), "A♠")
+        nxt = cassino._draw(state)  # baralho novo, embaralhado
+        self.assertIn(nxt, cassino._deck())
+        self.assertEqual(len(state["deck"]), 51)
+
+    def test_draw_reshuffles_empty_deck(self):
+        state = {"deck": []}
+        self.assertIn(cassino._draw(state), cassino._deck())
+        self.assertEqual(len(state["deck"]), 51)
+
+
+class TestImages(unittest.TestCase):
+    def test_campeonato_podio_png(self):
+        rank = [{"name": "Ana", "team": "Flamengo", "pts": 30, "v": 9, "e": 3, "d": 0, "hits": 12, "delta": 5},
+                {"name": "Bruno", "team": "Palmeiras", "pts": 25, "v": 8, "e": 1, "d": 3, "hits": 10, "delta": 3}]
+        b = cimg.campeonato_podio_png(rank)
+        self.assertTrue(b.startswith(PNG))
+        self.assertGreater(len(b), 5000)
+
+    def test_blackjack_mesa_png(self):
+        players = [{"name": "Ana", "cards": ["A♠", "K♥"], "total": 21, "delta": 150},
+                   {"name": "Bruno", "cards": ["9♦", "7♣"], "total": 16, "delta": -100}]
+        b = cimg.blackjack_mesa_png(players)
+        self.assertTrue(b.startswith(PNG))
+        self.assertGreater(len(b), 5000)
+
+    def test_mines_tabuleiro_png(self):
+        cells = {"0": {"revealed": True}, "1": {"revealed": True}}
+        b = cimg.mines_tabuleiro_png(cells, {1, 5, 9})
+        self.assertTrue(b.startswith(PNG))
+        self.assertGreater(len(b), 5000)
         self.assertEqual(cassino.bj_settle(["K♠", "Q♥", "5♦"], ["2♠", "3♠"], 100), ("estourou", -100))
         self.assertEqual(cassino.bj_settle(["A♠", "K♥"], ["10♠", "9♠"], 100), ("21 de cara!", 150))
         self.assertEqual(cassino.bj_settle(["10♠", "9♥"], ["10♦", "6♠", "8♣"], 100), ("ganhou", 100))
@@ -293,9 +332,43 @@ class TestBlackjack(CBase):
         final = [t for t in self.tg.texts_to(GROUP_B) if "Fim do torneio de 21" in t]
         self.assertEqual(len(final), 1)
         self.assertNotRegex(final[0], MONEY)
+        # 1 linha por jogador (antes eram 2: classificação + saldo).
+        rank_lines = [ln for ln in final[0].split("\n") if "🪙" in ln]
+        self.assertEqual(len(rank_lines), 2)
+        self.assertTrue(all("saldo" in ln for ln in rank_lines))
+        caps = [p["params"].get("caption") or "" for p in self.photos()]
+        self.assertTrue(any("Fim do torneio de 21" in c for c in caps))  # mesa final em imagem
         st = json.loads(cassino._row(self.conn, gid)["state"])
         for uid, p in st["players"].items():
             self.assertEqual(cassino.saldo(self.conn, GROUP_B, int(uid)), 1000 + int(p["total"]))
+
+    def test_twelve_players_complete_without_crash(self):
+        # C1 (fim a fim): 12 jogadores pedindo carta esgotam o baralho de 52 — sem o
+        # reembaralhar, o jogo travava na fase 'hand' e bloqueava o grupo inteiro.
+        users = [{"id": 1000 + i, "username": f"p{i}", "first_name": f"P{i}"} for i in range(12)]
+        ok, _ = cassino.start(self.ctx, GROUP_B, "blackjack", CAIO["id"])
+        self.assertTrue(ok)
+        gid = int(self.g()["id"])
+        for u in users:
+            self.press(u, f"cs|{gid}|j")
+        for _ in range(cassino.BJ_HANDS):
+            row = self.g()
+            self.clock.t = float(row["phase_ends"]) + 0.1
+            cassino.tick(self.ctx)                                                         # distribui
+            st = self.st()
+            for uid, h in list(st["hands"].items()):
+                user = next(u for u in users if u["id"] == int(uid))
+                hits = 0
+                while not h["done"] and hits < 6:
+                    self.press(user, f"cs|{gid}|h")
+                    h = json.loads(cassino._row(self.conn, gid)["state"])["hands"][uid]
+                    hits += 1
+                if not h["done"]:
+                    self.press(user, f"cs|{gid}|s")
+            row = self.g()
+            self.clock.t = float(row["phase_ends"]) + 0.1
+            cassino.tick(self.ctx)                                                         # banca joga e acerta
+        self.assertEqual(cassino._row(self.conn, gid)["status"], "done")
 
     def test_nobody_joins(self):
         cassino.start(self.ctx, GROUP_B, "blackjack", CAIO["id"])
@@ -327,6 +400,24 @@ class TestMines(CBase):
         res = [t for t in self.tg.texts_to(GROUP_B) if "Mines — resultado" in t][0]
         self.assertIn("Mais diamantes", res)
         self.assertNotRegex(res, MONEY)
+        # 1 linha por jogador (antes eram 2): 💎/💥 e saldo na mesma linha.
+        lines = [ln for ln in res.split("\n") if "💎" in ln or "explodiu" in ln]
+        self.assertEqual(len(lines), 2)
+        self.assertTrue(all("saldo" in ln for ln in lines))
+        caps = [p["params"].get("caption") or "" for p in self.photos()]
+        self.assertTrue(any("tabuleiro revelado" in c for c in caps))  # tabuleiro revelado em imagem
+
+    def test_player_who_never_clicked_shows_nao_jogou(self):
+        # C16: quem entrou mas não clicou em nada não "retirou 0 💎".
+        cassino.start(self.ctx, GROUP_B, "mines", CAIO["id"])
+        g = self.g()
+        st = self.st()
+        st["players"] = {"111": {"name": "Ana", "status": "cash", "gems": 0, "t": 1.0}}
+        st["cells"] = {}
+        cassino._mines_end(self.ctx, g, st)
+        res = [t for t in self.tg.texts_to(GROUP_B) if "Mines — resultado" in t][0]
+        self.assertIn("não jogou", res)
+        self.assertNotIn("retirou 0 💎", res)
 
 
 class TestBacBo(CBase):
@@ -347,6 +438,10 @@ class TestBacBo(CBase):
         self.assertEqual(cassino.saldo(self.conn, GROUP_B, ALICE["id"]), 1100)
         self.assertEqual(cassino.saldo(self.conn, GROUP_B, BRUNO["id"]), 900)
         self.assertNotRegex(res, MONEY)
+        # 1 linha por jogador (antes eram 2): acerto/erro e saldo na mesma linha.
+        bet_lines = [ln for ln in res.split("\n") if "acertou" in ln or "errou" in ln]
+        self.assertEqual(len(bet_lines), 2)
+        self.assertTrue(all("saldo" in ln for ln in bet_lines))
 
 
 class TestSecreto(CBase):

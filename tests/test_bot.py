@@ -396,6 +396,14 @@ class TestCommands(Base):
         self.assertIn("pula admins", line)
         self.assertIn("5 min", line)
 
+    def test_ajuda_groups_are_short(self):
+        # Textos longos (§c): /ajuda agrupado em 3 linhas, sem listar comando por comando.
+        text = bot.ajuda_text()
+        self.assertIn("🎯 Bolão:", text)
+        self.assertIn("🎲 Jogos (dão pontos):", text)
+        self.assertIn("⚡ Rápidos:", text)
+        self.assertLess(len(text), 2000)
+
     def test_trocar_spends_group_points(self):
         self.join(RESENHA, ALICE)
         store.add_points(self.conn, RESENHA, ALICE["id"], 25, "teste", "x", "2026-12-01")
@@ -639,6 +647,25 @@ class TestResultados(Base):
         bot.run_resultados(self.tg, self.conn, d, persist=True)
         self.assertEqual(self.tg.sent(), [])
         self.assertEqual(store.balance(self.conn, RESENHA, ALICE["id"]), 1)
+
+    def test_vote_after_game_start_does_not_score_and_poll_closes(self):
+        # A1: voto criado DEPOIS do início do jogo não pontua, e a enquete é fechada na liquidação.
+        d = datetime.now(TZ).date()
+        start = datetime.now(TZ) - timedelta(hours=1)
+        g = fake_game(11, "bra.1", "Flamengo", "Palmeiras", start, state="post", hs="2", aws="1")
+        self.games = [g]
+        store.upsert_game(self.conn, g, "soccer", d.isoformat())
+        store.save_poll(self.conn, "p11", RESENHA, "bra.1:11", d.isoformat(), "Quem vence?",
+                        json.dumps(["Flamengo", "Empate", "Palmeiras"]), 1)
+        store.upsert_user(self.conn, ALICE)
+        store.touch_member(self.conn, RESENHA, ALICE["id"])
+        store.save_vote(self.conn, "p11", ALICE["id"], [0])  # certo, mas criado AGORA (depois do início)
+        self.conn.commit()
+        bot.run_resultados(self.tg, self.conn, d, persist=True)
+        self.assertEqual(store.balance(self.conn, RESENHA, ALICE["id"]), 0)
+        row = self.conn.execute("SELECT closed FROM polls WHERE poll_id=?", ("p11",)).fetchone()
+        self.assertEqual(row[0], 1)
+        self.assertTrue(any(a["method"] == "stopPoll" for a in self.tg.actions))
 
 
 class TestGames(Base):

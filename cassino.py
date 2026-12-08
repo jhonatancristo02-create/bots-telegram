@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 from html import escape
 from typing import Any
 
+import cassino_img as cimg
 import palavras
 import pontos_jogos as pj
 import store
@@ -1008,6 +1009,11 @@ def _fut_champion(ctx, g, state: dict[str, Any]) -> None:
                   f"{best['hits']} acerto(s){pj.plus(got)}", ""]
     elif len(camp) < 2:
         lines += ["Para o campeão ganhar pontos é preciso pelo menos 2 jogadores.", ""]
+    else:
+        # C4: 2+ jogadores, todos com 0 pts na tabela (ninguém escolheu time) — antes o
+        # campeonato terminava sem explicar por que não há campeão.
+        lines += ["🏆 Ninguém escolheu time, então não há campeão da tabela. "
+                  "Os pontos dos palpites já entraram no ranking.", ""]
     lines += ["📋 <b>Classificação do campeonato</b>"]
     for i, (uid, c) in enumerate(rank[:15], 1):
         pts = int(c.get("pts", 0))
@@ -1016,6 +1022,16 @@ def _fut_champion(ctx, g, state: dict[str, Any]) -> None:
         lines.append(f"{medals.get(i, f'{i}.')} {escape(c['name'])}{team_txt} — <b>{pts} pt{'s' if pts != 1 else ''}</b> · "
                      f"{c.get('v', 0)}V {c.get('e', 0)}E {c.get('d', 0)}D · {c['hits']} acerto(s) · 🪙 {fmt_delta(c['delta'])}")
     ctx.tg.send_message(int(g["chat_id"]), "\n".join(lines))
+    # Pódio do campeonato em imagem (Pillow): campeão em destaque + tabela V/E/D.
+    # Falha de imagem nunca quebra o resumo em texto (que já foi enviado).
+    try:
+        rows = [{"name": c["name"], "team": times.get(str(uid)) or c.get("team") or "",
+                 "pts": int(c.get("pts", 0)), "v": c.get("v", 0), "e": c.get("e", 0), "d": c.get("d", 0),
+                 "hits": c.get("hits", 0), "delta": c.get("delta", 0)} for uid, c in rank[:8]]
+        ctx.tg.send_photo(int(g["chat_id"]), cimg.campeonato_podio_png(rows),
+                          caption="🏆 Fim de campeonato!")
+    except Exception as exc:  # noqa: BLE001
+        eprint(f"cassino: pódio do campeonato falhou: {type(exc).__name__}: {exc}")
 
 
 def _fut_advance(ctx, g, state: dict[str, Any]) -> None:
@@ -1142,6 +1158,18 @@ def _deck() -> list[str]:
     return d
 
 
+def _draw(state: dict[str, Any]) -> str:
+    """Tira uma carta do baralho; se acabou, embaralha um baralho novo.
+
+    C1: o torneio de 21 não tinha limite de jogadores e todo pop() era sem checagem —
+    com ~10+ jogadores pedindo cartas o baralho de 52 esgotava, IndexError travava o
+    jogo na fase 'hand' e, como uma rodada bloqueia o grupo inteiro, nenhum outro jogo
+    começava até um admin encerrar. Reembaralhar mantém o jogo andando."""
+    if not state.get("deck"):
+        state["deck"] = _deck()
+    return state["deck"].pop()
+
+
 def bj_settle(hand: list[str], dealer: list[str], stake: int) -> tuple[str, int]:
     p, d = card_value(hand), card_value(dealer)
     p_bj = p == 21 and len(hand) == 2
@@ -1184,16 +1212,16 @@ def _bj_text(state: dict[str, Any], phase: str, secs: int | None = None) -> str:
 def _bj_deal(state: dict[str, Any]) -> None:
     state["deck"] = _deck()
     state["hand_no"] = int(state["hand_no"]) + 1
-    state["dealer"] = [state["deck"].pop(), state["deck"].pop()]
+    state["dealer"] = [_draw(state), _draw(state)]
     state["hands"] = {}
     for uid in state["players"]:
-        cards = [state["deck"].pop(), state["deck"].pop()]
+        cards = [_draw(state), _draw(state)]
         state["hands"][uid] = {"cards": cards, "done": card_value(cards) >= 21, "res": None}
 
 
 def _bj_finish_hand(ctx, g, state: dict[str, Any]) -> None:
     while card_value(state["dealer"]) < 17:
-        state["dealer"].append(state["deck"].pop())
+        state["dealer"].append(_draw(state))
     for uid, h in state["hands"].items():
         res, delta = bj_settle(h["cards"], state["dealer"], int(state["aposta"]))
         h["res"] = f"{res} ({fmt_delta(delta)})"
@@ -1210,8 +1238,9 @@ def _bj_final(ctx, g, state: dict[str, Any]) -> None:
     lines = ["🃏 <b>Fim do torneio de 21</b>", "", "📋 <b>Classificação</b>"]
     for i, (uid, p) in enumerate(rank[:20], 1):
         tot = int(p.get("total", 0))
-        lines += [f"{medals.get(i, f'{i}.')} {_who(conn, int(uid), p['name'])} — 🪙 {_fichas(tot)}",
-                  f"      saldo <b>{fmt(saldo(conn, chat_id, int(uid)))} 🪙</b>"]
+        # 1 linha por jogador (antes eram 2: classificação + saldo).
+        lines.append(f"{medals.get(i, f'{i}.')} {_who(conn, int(uid), p['name'])} — 🪙 {_fichas(tot)} · "
+                     f"saldo <b>{fmt(saldo(conn, chat_id, int(uid)))} 🪙</b>")
     best_uid, best = rank[0]
     if len(rank) >= 2 and int(best.get("total", 0)) > 0:
         v = pj.values(store.group_config(conn, chat_id))
@@ -1224,6 +1253,15 @@ def _bj_final(ctx, g, state: dict[str, Any]) -> None:
     conn.commit()
     _cleanup(ctx, chat_id, state, g["message_id"])               # fica só a classificação final
     ctx.tg.send_message(chat_id, "\n".join(lines))
+    # Mesa final em imagem (Pillow): cartas dos 3 primeiros + fichas. Falha nunca quebra o texto.
+    try:
+        top = [{"name": p["name"], "cards": list((state.get("hands") or {}).get(str(uid), {}).get("cards") or []),
+                "total": card_value((state.get("hands") or {}).get(str(uid), {}).get("cards") or []),
+                "delta": int(p.get("total", 0))} for uid, p in rank[:3]]
+        if top:
+            ctx.tg.send_photo(chat_id, cimg.blackjack_mesa_png(top), caption="🃏 Fim do torneio de 21")
+    except Exception as exc:  # noqa: BLE001
+        eprint(f"cassino: mesa do 21 falhou: {type(exc).__name__}: {exc}")
 
 
 def _bj_advance(ctx, g, state: dict[str, Any]) -> None:
@@ -1314,12 +1352,15 @@ def _mines_end(ctx, g, state: dict[str, Any]) -> None:
     lines = ["💣 <b>Mines — resultado</b>", ""]
     rank = sorted(state["players"].items(), key=lambda kv: (-int(kv[1]["gems"]) if kv[1]["status"] == "cash" else 1, kv[1].get("t", 0)))
     for uid, p in rank[:20]:
-        if p["status"] == "cash":
-            lines += [f"✅ {_who(conn, int(uid), p['name'])} — retirou <b>{p['gems']} 💎</b>",
-                      f"      🪙 {_fichas(int(p['gems']) * gv)} · saldo <b>{fmt(saldo(conn, chat_id, int(uid)))} 🪙</b>"]
+        # 1 linha por jogador (antes eram 2). Quem entrou mas não clicou em nada não "retirou 0 💎": não jogou.
+        if p["status"] == "cash" and int(p["gems"]) == 0:
+            lines.append(f"• {_who(conn, int(uid), p['name'])} — não jogou")
+        elif p["status"] == "cash":
+            lines.append(f"✅ {_who(conn, int(uid), p['name'])} — retirou <b>{p['gems']} 💎</b> · "
+                         f"🪙 {_fichas(int(p['gems']) * gv)} · saldo <b>{fmt(saldo(conn, chat_id, int(uid)))} 🪙</b>")
         else:
-            lines += [f"❌ {_who(conn, int(uid), p['name'])} — 💥 <b>explodiu</b>",
-                      f"      🪙 {_fichas(-int(state['aposta']))} · saldo <b>{fmt(saldo(conn, chat_id, int(uid)))} 🪙</b>"]
+            lines.append(f"❌ {_who(conn, int(uid), p['name'])} — 💥 <b>explodiu</b> · "
+                         f"🪙 {_fichas(-int(state['aposta']))} · saldo <b>{fmt(saldo(conn, chat_id, int(uid)))} 🪙</b>")
     if not rank:
         lines.append("Ninguém jogou desta vez.")
     else:
@@ -1337,6 +1378,12 @@ def _mines_end(ctx, g, state: dict[str, Any]) -> None:
     _cleanup(ctx, chat_id, state, g["message_id"])               # fica só o resultado
     conn.commit()
     ctx.tg.send_message(chat_id, "\n".join(lines))
+    # Tabuleiro revelado em imagem (Pillow): bombas marcadas + diamantes. Falha nunca quebra o texto.
+    try:
+        ctx.tg.send_photo(chat_id, cimg.mines_tabuleiro_png(state.get("cells") or {}, set(int(b) for b in state["bombs"])),
+                          caption="💣 Mines — tabuleiro revelado")
+    except Exception as exc:  # noqa: BLE001
+        eprint(f"cassino: tabuleiro do Mines falhou: {type(exc).__name__}: {exc}")
 
 
 # ---------------------------------------------------------------------------
@@ -1417,8 +1464,9 @@ def _bacbo_advance(ctx, g, state: dict[str, Any]) -> None:
             novo = ajustar(conn, chat_id, int(uid), delta)
             got = _award(conn, g, int(uid), "bacbo", f"c{gid}", v["bacbo"]) if delta > 0 else 0
             verdict = "acertou" if delta > 0 else "errou"
-            lines += [f"{'✅' if delta > 0 else '❌'} {_who(conn, int(uid), bet['name'])} — {verdict} <b>{BACBO[bet['p']]}</b>",
-                      f"      🪙 {_fichas(delta)}{_pts(got)} · saldo <b>{fmt(novo)} 🪙</b>"]
+            # 1 linha por jogador (antes eram 2).
+            lines.append(f"{'✅' if delta > 0 else '❌'} {_who(conn, int(uid), bet['name'])} — {verdict} "
+                         f"<b>{BACBO[bet['p']]}</b> · 🪙 {_fichas(delta)}{_pts(got)} · saldo <b>{fmt(novo)} 🪙</b>")
         conn.commit()
         _save(conn, gid, state, phase="end", status="done")
         _cleanup(ctx, chat_id, state, g["message_id"])           # some a janela de palpites e os 4 dados
@@ -1640,7 +1688,7 @@ def on_callback(ctx, cq: dict[str, Any]) -> None:
                 note = "Sua mão já fechou. Aguarde a banca."
             else:
                 if act == "h":
-                    h["cards"].append(state["deck"].pop())
+                    h["cards"].append(_draw(state))
                     v = card_value(h["cards"])
                     if v >= 21:
                         h["done"] = True

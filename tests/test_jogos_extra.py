@@ -240,7 +240,10 @@ class TestDigita(GBase):
     def test_code_and_timeout(self):
         self.cmd("/digita")
         st = self.state()
-        self.assertIn("<code>", self.sent_texts()[-1])
+        # a frase agora vai na imagem (digita_png), não em <code> no texto
+        photos = [a for a in self.tg.actions if a["method"] == "sendPhoto"]
+        self.assertEqual(len(photos), 1)
+        self.assertNotIn(st["show"], photos[0]["params"].get("caption") or "")
         self.clock.t += 61
         palavras.tick(self.ctx)
         self.assertIsNone(self.game())
