@@ -492,7 +492,11 @@ class TestOcultas(PBase):
         final = [t for t in self.sent_texts() if "Todas reveladas" in t]
         self.assertEqual(len(final), 1)
         self.assertIn("6/6", final[0])
-        self.assertIn("Bruno</b> 3", final[0])
+        self.assertIn("Resposta certa:", final[0])
+        self.assertIn("Bruno", final[0])
+        self.assertIn("3 palavras", final[0])
+        self.assertIn("✅ Acertaram (3)", final[0])
+        self.assertIn("🏆 Pontos:", final[0])
         self.assertTrue(self.edits())
         self.assertEqual(self.conn.execute("SELECT status FROM palavras_games").fetchone()[0], "done")
 
@@ -815,6 +819,84 @@ class TestRelampago(PBase):
         self.feed(msg(GROUP_B, BRUNO, "42", mid=201))
         self.assertIsNone(self.game())
         self.assertEqual(store.balance(self.conn, GROUP_B, BRUNO["id"]), 20)
+
+
+class TestResultadoOrganizado(PBase):
+    """Formato novo do resumo de fim de rodada: resposta certa → acertaram (@) → erraram (@) → pontos."""
+
+    def answer(self, user, i, gid=None):
+        gid = gid or self.game()["id"]
+        self.tg.clear()
+        bot.process_update(self.ctx, cb(user, f"qz|{gid}|{i}", chat_id=GROUP_B, chat_type="supergroup", cq_id="q"))
+
+    def test_quiz_com_acertos_erros_e_arrobas(self):
+        self.feed(msg(GROUP_B, JHON, "/quiz futebol", mid=100))
+        g = self.game()
+        st = json.loads(g["state"])
+        right, wrong = st["correct"], (st["correct"] + 1) % 4
+        self.answer(BRUNO, right)
+        self.clock.t += 1
+        self.answer(ALICE, right)
+        self.answer(CAIO, wrong)
+        self.clock.t += palavras.QUIZ_SECONDS
+        palavras.tick(self.ctx)
+        self.assertIsNone(self.game())
+        txt = [t for t in self.sent_texts() if "Resposta certa" in t][0]
+        self.assertTrue(txt.startswith("⚽ Resposta certa:"))
+        self.assertIn("\n\n✅ Acertaram (2):", txt)
+        self.assertIn("@alice", txt)                            # com username: @ literal
+        self.assertIn("tg://user?id=222", txt)                 # sem username: link para o perfil
+        self.assertIn("⚡", txt)                               # mais rápido
+        self.assertIn("\n\n❌ Erraram (1): @caio", txt)
+        self.assertIn("\n\n🏆 Pontos:", txt)
+        self.assertIn("(+2 pontos)", txt)
+        self.assertIn("(+1 ponto)", txt)
+
+    def test_termo_vencedor_e_quem_errou(self):
+        mid = self.start_termo("terra")
+        self.guess(ALICE, "carro", mid, 200)
+        self.guess(BRUNO, "terra", mid, 201)
+        self.assertIsNone(self.game())
+        txt = [t for t in self.sent_texts() if "Resposta certa" in t][0]
+        self.assertTrue(txt.startswith("🎉 Resposta certa: <b>TERRA</b> (2 tentativas)"))
+        self.assertIn("\n\n✅ Acertaram (1):", txt)
+        self.assertIn("tg://user?id=222", txt)
+        self.assertIn("\n\n❌ Erraram (1): @alice", txt)
+        self.assertIn("\n\n🏆 Pontos:", txt)
+
+    def test_numero_sem_acerto_exato_mostra_mais_perto(self):
+        self.feed(msg(GROUP_B, JHON, "/numero", mid=100))
+        g = self.game()
+        st = json.loads(g["state"])
+        st["secret"] = 50
+        palavras._save(self.conn, int(g["id"]), st)
+        self.feed(msg(GROUP_B, ALICE, "45", mid=200))
+        self.feed(msg(GROUP_B, BRUNO, "55", mid=201))
+        self.clock.t += 61
+        palavras.tick(self.ctx)
+        self.assertIsNone(self.game())
+        txt = [t for t in self.sent_texts() if "Resposta certa" in t][0]
+        self.assertTrue(txt.startswith("🔢 Resposta certa: <b>50</b>"))
+        self.assertIn("Ninguém acertou dessa vez.", txt)
+        self.assertIn("\n\n❌ Erraram (2):", txt)
+        self.assertIn("chegou mais perto com <b>45</b>", txt)
+        self.assertIn("\n\n🏆 Pontos:", txt)
+        self.assertIn("@alice (+2 pontos)", txt)
+
+    def test_ocultas_tempo_esgotado_mostra_faltaram(self):
+        self.feed(msg(GROUP_B, CAIO, "/palavras futebol", mid=100))
+        words = [w["d"] for w in self.state()["words"]]
+        self.feed(msg(GROUP_B, ALICE, words[0], mid=200))
+        self.clock.t += 20 * 60 + 1
+        palavras.tick(self.ctx)
+        self.assertIsNone(self.game())
+        txt = [t for t in self.sent_texts() if "Tempo esgotado" in t][0]
+        self.assertIn("1/6 palavras", txt)
+        self.assertIn("\n\n✅ Resposta certa:", txt)
+        self.assertIn(words[0], txt)
+        self.assertIn("\n\n✅ Acertaram (1):", txt)
+        self.assertIn("\n\n❌ Faltaram (5):", txt)
+        self.assertIn("\n\n🏆 Pontos:", txt)
 
 
 if __name__ == "__main__":
