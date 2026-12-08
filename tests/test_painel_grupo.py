@@ -96,6 +96,18 @@ class TestPainelGrupo(PBase):
         self.assertEqual(self.game()["kind"], "numero")
         self.assertIn("Já tem uma rodada", self.alerts()[-1]["text"])
 
+    def test_futebol_panel_shows_configured_rounds(self):
+        self.press(CAIO, "gp|s|futebol")
+        self.press(CAIO, "gp|fut|l|premier")
+        edit = self.last_edit()
+        self.assertIsNotNone(edit)
+        self.assertIn("campeonato de 12 rodadas", edit["params"]["text"])
+        self.assertIn("escolhe o time", edit["params"]["text"])
+        data = [b.get("callback_data") for b in buttons(edit)]
+        self.assertIn("gp|fut|go|premier|camp", data)
+        labels = [b.get("text") or "" for b in buttons(edit)]
+        self.assertTrue(any("12 rodadas" in t for t in labels))
+
     def test_disabled_game_button_refused(self):
         self.set_cfg(dado=False)
         self.press(CAIO, "gp|g|dado")

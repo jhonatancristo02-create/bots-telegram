@@ -424,19 +424,25 @@ class TestPainelEConfig(GBase):
         self.tg.clear()
         bot.process_update(self.ctx, cb(JHON, data, chat_id=OWNER))
 
-    def test_defaults_chat_restrito_on_resenha_off(self):
+    def test_defaults_chat_restrito_on_resenha_on(self):
+        # Desde a v6 (08/12): Resenha também tem brincadeiras + rápidos ligados por padrão.
         for k in NEW:
             self.assertTrue(store.DEFAULT_CONFIG[k], k)                               # clientes: ligado
-            self.assertIs(store.RESENHA_CONFIG[k], False)                             # Resenha: desligado
-            self.assertIs(store.group_config(self.conn, RESENHA)[k], False)
+            self.assertIs(store.RESENHA_CONFIG[k], True)                              # Resenha: ligado
+            self.assertIs(store.group_config(self.conn, RESENHA)[k], True)
             self.assertIs(store.group_config(self.conn, GROUP_B)[k], True)
             self.assertIn(k, instancias.CHAT_SPECIFIC)                                # template não carrega o OFF da Resenha
         self.assertEqual(store.DEFAULT_CONFIG["rapidos_seg"], 60)
 
     def test_resenha_blocked_when_off(self):
         cfg = store.group_config(self.conn, RESENHA)
-        self.assertFalse(any(cfg[k] for k in NEW))
+        for k in NEW:                                                                 # desliga explicitamente
+            cfg[k] = False
         cfg["brincadeiras"] = True                                                    # mesmo com brincadeiras ligadas
+        store.set_group_config(self.conn, RESENHA, cfg)
+        self.conn.commit()
+        cfg = store.group_config(self.conn, RESENHA)
+        self.assertFalse(any(cfg[k] for k in NEW))
         for k in NEW:
             self.assertIn("desligado", palavras._disabled_reason(cfg, k) or "", k)
 
@@ -463,9 +469,9 @@ class TestPainelEConfig(GBase):
 
     def test_panel_toggle_time_and_points(self):
         self.press("pn|pw|t|numero")
-        self.assertTrue(store.group_config(self.conn, RESENHA)["numero"])           # Resenha estava OFF: liga
+        self.assertFalse(store.group_config(self.conn, RESENHA)["numero"])           # Resenha estava ON: desliga
         self.press("pn|pw|t|numero")
-        self.assertFalse(store.group_config(self.conn, RESENHA)["numero"])
+        self.assertTrue(store.group_config(self.conn, RESENHA)["numero"])
         self.press("pn|pw|rs|90")
         self.assertEqual(palavras.rapidos_seconds(store.group_config(self.conn, RESENHA)), 90)
         self.press("pn|pw|rs|45")                                                     # valor fora da lista é ignorado

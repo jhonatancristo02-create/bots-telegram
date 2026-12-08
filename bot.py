@@ -2631,6 +2631,11 @@ def listen(ctx: Ctx) -> None:
     except Exception as exc:
         eprint(f"migração dos jogos v5 falhou: {exc}")
     try:
+        for line in cassino.migrate_v6(conn):
+            eprint(f"jogos v6: {line}")
+    except Exception as exc:
+        eprint(f"migração dos jogos v6 falhou: {exc}")
+    try:
         for grp in store.active_groups(conn):
             gid_ = int(grp["chat_id"])
             cfg_ = store.group_config(conn, gid_)

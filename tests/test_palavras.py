@@ -584,7 +584,8 @@ class TestPainel(PBase):
         s, k = palavras.painel_screen(self.conn, RESENHA)
         self.assertIn("Acerte a palavra", s)
         self.assertIn("Palavras escondidas", s)
-        self.assertIn("Brincadeiras está desligada", s)      # Resenha: brincadeiras ainda desligada
+        self.assertNotIn("Brincadeiras está desligada", s)  # Resenha: brincadeiras ligada por padrão desde a v6
+        self.assertIn("Campeonato de futebol", s)           # linha de rodadas do campeonato no painel
 
     def test_toggle_and_settings(self):
         self.press("pn|pw")
@@ -603,6 +604,16 @@ class TestPainel(PBase):
         self.assertNotIn("cs2", palavras.enabled_themes(self.cfg()))
         self.press("pn|pw|a|99")                              # valor fora dos botões: ignorado
         self.assertEqual(self.cfg()["palavras_auto"], 3)
+
+    def test_camp_rounds_preset(self):
+        s, kb = palavras.painel_screen(self.conn, RESENHA)
+        self.assertIn("12 rodadas", s)                        # padrão do campeonato
+        buttons = [b["callback_data"] for row in kb["inline_keyboard"] for b in row]
+        self.assertIn("pn|pw|cr|8", buttons)
+        self.press("pn|pw|cr|8")
+        self.assertEqual(self.cfg()["fut_camp_rounds"], 8)
+        self.press("pn|pw|cr|99")                            # valor fora dos presets: ignorado
+        self.assertEqual(self.cfg()["fut_camp_rounds"], 8)
 
     def test_cannot_turn_off_last_theme(self):
         cfg = self.cfg()

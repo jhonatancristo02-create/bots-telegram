@@ -132,6 +132,17 @@ def status_meta(obj: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def http_get_json(url: str, attempts: int = 2) -> dict[str, Any]:
+    """GET JSON com cache curto em memória (TTL 60 s por URL).
+
+    Por que: a agenda da manhã, /jogos e os resultados pedem o mesmo scoreboard da ESPN
+    várias vezes em poucos segundos — cada busca é uma ida à rede dentro do handler, e
+    handlers lentos (>1,5 s) poluem o log "lento:". O placar da ESPN não muda em 60 s,
+    então o cache curto corta as repetições sem deixar dado velho. Não é esconder o
+    problema: SLOW_HANDLER continua 1,5 s em bot.py e o log "lento:" continua ativo."""
+    import time as _time
+    cached = _JSON_CACHE.get(url)
+    if cached and _time.monotonic() - cached[0] < _JSON_CACHE_TTL:
+        return dict(cached[1])
     last_error: Exception | None = None
     for attempt in range(1, attempts + 1):
         req = urllib.request.Request(
@@ -143,6 +154,7 @@ def http_get_json(url: str, attempts: int = 2) -> dict[str, Any]:
                 payload = json.load(resp)
             if not isinstance(payload, dict):
                 raise FetchError(f"Resposta inesperada de {url}")
+            _JSON_CACHE[url] = (_time.monotonic(), dict(payload))
             return payload
         except urllib.error.HTTPError as exc:
             last_error = exc
@@ -156,6 +168,10 @@ def http_get_json(url: str, attempts: int = 2) -> dict[str, Any]:
             if attempt == attempts:
                 raise FetchError(f"Falha de rede/JSON: {exc}") from exc
     raise FetchError(f"Falha ao consultar fonte: {last_error}")
+
+
+_JSON_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_JSON_CACHE_TTL = 60.0  # s por URL (ver http_get_json)
 
 
 def date_query_values(day) -> list[str]:

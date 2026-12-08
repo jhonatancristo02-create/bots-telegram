@@ -336,10 +336,15 @@ def _futebol_panel(ctx, cq: dict[str, Any], chat_id: int, uid: int, parts: list[
     act = parts[2] if parts[1] == "fut" and len(parts) > 2 else "open"
     if act == "l" and len(parts) > 3 and parts[3] in cassino.LIGAS:
         liga = parts[3]
-        text = f"⚽ <b>Futebol ao vivo</b> · {cassino.LIGAS[liga][0]}\nPartida única ou campeonato de {cassino.CAMP_ROUNDS} rodadas?"
+        total = cassino.camp_rounds(cfg)
+        text = (f"⚽ <b>Futebol ao vivo</b> · {cassino.LIGAS[liga][0]}\n"
+                f"Partida única ou campeonato de {total} rodadas?\n\n"
+                "No campeonato cada jogador escolhe o time antes da rodada 1 "
+                "e joga todas as rodadas com ele — vitória 3 pts, empate 1 pt.\n"
+                "Cada rodada é simulada ao vivo; o campeonato inteiro leva ~4–5 min.")
         kb = {"inline_keyboard": [
             [{"text": "⚽ Partida única", "callback_data": f"gp|fut|go|{liga}|unica"}],
-            [{"text": f"🏆 Campeonato ({cassino.CAMP_ROUNDS} rodadas)", "callback_data": f"gp|fut|go|{liga}|camp"}],
+            [{"text": f"🏆 Campeonato ({total} rodadas)", "callback_data": f"gp|fut|go|{liga}|camp"}],
             [{"text": "⬅️ Voltar", "callback_data": "gp|s|futebol"}, {"text": "❌ Fechar", "callback_data": "gp|x"}]]}
         _edit(ctx, cq, text, kb)
         tg.answer_callback(cid)

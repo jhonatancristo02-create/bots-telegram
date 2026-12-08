@@ -83,6 +83,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "bacbo": True,          # 🎲 Bac Bo (Player/Empate/Banker)
     "dinamica": True,       # 🎁 Realizar dinâmica (prêmio informado e pago pelo admin; o bot nunca paga)
     "fut_liga": "brasileirao",  # liga padrão do futebol
+    "fut_camp_rounds": 12,  # rodadas do campeonato de futebol: 5 | 8 | 12 | 20 (padrão 12)
+    "fut_camp_rapido": True,  # campeonato no ritmo rápido (janela curta + ao vivo acelerado, ~4-5 min p/ 12 rodadas)
+    "figurinhas": {},  # override por instância: {time: file_id ou URL do sticker} — file_id é POR BOT (ver assets/times/figurinhas.json)
     "cassino_aposta": 100,  # fichas por palpite/mão
     "fichas_inicial": 1000, # saldo inicial (e recarga diária se acabar)
     "cassino_seg": 30,      # janela de palpites/entrada (s)
@@ -111,16 +114,18 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "palavras_temas": [],       # [] = todos os temas
 }
 
-# Resenha: só liga o que já estava no ar. Novidades que postam no grupo
-# (brincadeiras, anti-golpe, layout novo) esperam o OK do Jhon.
+# Resenha: OK do Jhon (08/12/2026) para aplicar as mudanças primeiro aqui — brincadeiras e jogos
+# rápidos ligados por padrão. Atenção: grupos que já têm config salva no banco (brincadeiras False)
+# não mudam só por este default; a migração v6 (cassino.migrate_v6, uma vez só, na largada do
+# listener) liga os dois na Resenha e respeita se o dono desligar depois.
 RESENHA_CONFIG: dict[str, Any] = {
     **DEFAULT_CONFIG,
-    "brincadeiras": False,
+    "brincadeiras": True,
     "antigolpe": False,
     "indicacao": True,  # só no privado do bot; nada é anunciado no grupo
     "layout": "classico",
-    # Jogos rápidos novos (v4): ficam disponíveis, mas desligados na Resenha até o Jhon ligar.
-    "numero": False, "digita": False, "dado": False, "vf": False, "emoji": False, "parimpar": False,
+    # Jogos rápidos novos (v4): ligados na Resenha a pedido do dono (08/12/2026).
+    "numero": True, "digita": True, "dado": True, "vf": True, "emoji": True, "parimpar": True,
     "post_links": {"telegram": "https://t.me/resenhanbachat", "whatsapp": "", "plataformas": ""},
 }
 
@@ -1332,6 +1337,14 @@ def is_taggable_user(conn: sqlite3.Connection, user_id: int) -> bool:
 
 
 def schedule_message_delete(conn: sqlite3.Connection, chat_id: int, message_id: int, delete_at: str) -> int:
+    """Agenda apagar uma mensagem. Deduplica: a mesma mensagem não entra duas vezes na fila
+    (antes, cada duplicata virava uma tentativa de apagar algo já apagado → 400 no log)."""
+    row = conn.execute(
+        "SELECT id FROM pending_deletes WHERE chat_id=? AND message_id=? AND done=0",
+        (int(chat_id), int(message_id)),
+    ).fetchone()
+    if row is not None:
+        return int(row["id"])
     cur = conn.execute(
         "INSERT INTO pending_deletes (chat_id, message_id, delete_at, done) VALUES (?, ?, ?, 0)",
         (int(chat_id), int(message_id), delete_at),

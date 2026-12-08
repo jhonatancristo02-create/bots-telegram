@@ -215,6 +215,10 @@ class Telegram:
             # Editar com o mesmo texto gera 400 inofensivo; trata como sucesso e não polui o log.
             if exc.code == 400 and "message is not modified" in body.lower():
                 return {"ok": True, "result": True, "description": "message is not modified"}
+            # Apagar algo já apagado (por um admin, pelo usuário ou por uma limpeza anterior) também
+            # é 400 inofensivo: trata como sucesso silencioso em vez de poluir o log a cada 1-2 min.
+            if exc.code == 400 and "message to delete not found" in body.lower():
+                return {"ok": True, "result": True, "description": "message to delete not found"}
             eprint(f"Telegram HTTP {exc.code} em {method}: {redact(body)}")
             return {"ok": False, "error_code": exc.code, "description": redact(body)}
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError,
@@ -230,8 +234,21 @@ class Telegram:
             desc = str((payload or {}).get("description") or "")
             if "message is not modified" in desc.lower():
                 return {"ok": True, "result": True, "description": "message is not modified"}
+            # deleteMessage devolve ok:false com a descrição no corpo (não via HTTPError) quando a
+            # mensagem já não existe: mesmo tratamento silencioso do caso acima.
+            if method == "deleteMessage" and "message to delete not found" in desc.lower():
+                return {"ok": True, "result": True, "description": "message to delete not found"}
             eprint(f"Telegram recusou {method}: {redact(json.dumps(payload, ensure_ascii=False))}")
         return payload
+
+    def send_sticker(self, chat_id: int | str, sticker: str) -> dict[str, Any]:
+        """Envia um sticker de verdade (Bot API sendSticker) por file_id ou URL (.webp).
+
+        ATENÇÃO: file_id de sticker é POR BOT — o file_id que funciona no bot da Resenha pode
+        não funcionar no bot do Restrito. Guarde os file_ids por instância (config "figurinhas",
+        no padrão do logo_file_id) ou reenvie o arquivo em cada instância. Nunca invente um
+        file_id: sem file_id/URL válido, não chame este método (cassino.sticker_id devolve "")."""
+        return self.call("sendSticker", {"chat_id": chat_id, "sticker": sticker})
 
     def send_message(
         self,
@@ -595,6 +612,9 @@ def format_preview(actions: list[dict[str, Any]]) -> str:
                 chunks.append(params["caption"])
             if params.get("reply_markup"):
                 chunks.append("[botões] " + json.dumps(params["reply_markup"], ensure_ascii=False))
+        elif method == "sendSticker":
+            chunks.append(f"[chat {params.get('chat_id')}]")
+            chunks.append(f"sendSticker sticker={params.get('sticker')}")
         elif method == "sendPoll":
             chunks.append(f"[chat {params.get('chat_id')}]")
             chunks.append(f"is_anonymous={params.get('is_anonymous')}")

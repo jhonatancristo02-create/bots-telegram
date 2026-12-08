@@ -1025,6 +1025,7 @@ def painel_screen(conn, chat: int) -> tuple[str, dict[str, Any]]:
         f"🕒 Automático: <b>{'só manual' if n == 0 else f'{n}x por dia (10h às 22h), revezando os jogos ligados'}</b>",
         f"⏱️ Tempo da rodada: <b>{mins} min</b> (Quiz 30 s, Conta 60 s, Embaralhada e Forca até 5 min)",
         f"⏱️ Número, Digita, Dado, V ou F, Emoji e Par/ímpar: <b>{rapidos_seconds(cfg)} s</b> por rodada",
+        f"🏆 Campeonato de futebol: <b>{_cs.camp_rounds(cfg)} rodadas</b> — cada jogador escolhe o time antes da rodada 1 (vitória 3 pts, empate 1 pt; o campeonato inteiro leva ~4–5 min)",
         "🏷️ Temas: " + ", ".join(v['nome'] for k, v in themes().items() if k in en),
         f"🏅 Pontos: teto de <b>{pj.cap(cfg) or 'sem limite'}</b> por pessoa por dia (toque em Pontos para ajustar)",
     ]
@@ -1050,6 +1051,7 @@ def painel_screen(conn, chat: int) -> tuple[str, dict[str, Any]]:
         [{"text": ("• " if _cs.inicial(cfg) == v else "") + f"🪙 {v}", "callback_data": f"pn|pw|fi|{v}"} for v in _cs.INICIAL_PRESETS],
         [{"text": ("• " if _cs.aposta(cfg) == v else "") + f"Palpite {v}", "callback_data": f"pn|pw|ca|{v}"} for v in _cs.APOSTA_PRESETS],
         [{"text": ("• " if _cs.janela(cfg) == v else "") + f"Janela {v}s", "callback_data": f"pn|pw|cj|{v}"} for v in _cs.JANELA_PRESETS],
+        [{"text": ("• " if _cs.camp_rounds(cfg) == v else "") + f"🏆 {v} rodadas", "callback_data": f"pn|pw|cr|{v}"} for v in _cs.CAMP_ROUNDS_PRESETS],
     ]
     rows += [
         [{"text": f"👤 Quem começa: {QUEM[quem]}", "callback_data": "pn|pw|q"}, {"text": "🏅 Pontos", "callback_data": "pn|pw|pts"}],
@@ -1143,6 +1145,13 @@ def handle_painel(ctx, uid: int, parts: list[str], cq: dict[str, Any]) -> None:
     elif sub == "rs" and arg.isdigit() and int(arg) in RAPIDOS_PRESETS:
         cfg["rapidos_seg"] = int(arg)
         note = f"Jogos rápidos: {arg} s por rodada"
+    elif sub == "cr" and arg.isdigit():
+        import cassino as _cs  # noqa: PLC0415
+        if int(arg) in _cs.CAMP_ROUNDS_PRESETS:
+            cfg["fut_camp_rounds"] = int(arg)
+            note = f"Campeonato de futebol: {arg} rodadas"
+        else:
+            dirty = False
     elif sub == "th" and arg in themes():
         cur = set(enabled_themes(cfg))
         if arg in cur and len(cur) == 1:

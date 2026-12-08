@@ -667,8 +667,19 @@ class TestGames(Base):
         self.assertIn("@alice", t)
         self.assertIn("@caio", t)
 
-    def test_off_in_resenha_by_default(self):
+    def test_on_in_resenha_by_default(self):
+        # Resenha: brincadeiras ligada por padrão desde a v6 (migração de 08/12).
         self.join(RESENHA, ALICE, BRUNO)
+        self.tg.clear()
+        self.feed(msg(RESENHA, ALICE, "!vvv"))
+        self.assertTrue(self.tg.sent())
+
+    def test_off_when_disabled_in_resenha(self):
+        self.join(RESENHA, ALICE, BRUNO)
+        cfg = store.group_config(self.conn, RESENHA)
+        cfg["brincadeiras"] = False
+        store.set_group_config(self.conn, RESENHA, cfg)
+        self.conn.commit()
         self.tg.clear()
         self.feed(msg(RESENHA, ALICE, "!vvv"))
         self.assertEqual(self.tg.sent(), [])
