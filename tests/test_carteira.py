@@ -405,6 +405,15 @@ class TestResumoPainel(CBase):
 
 
 class TestPlanilha(CBase):
+    def test_num_pt_br_thousands_separator(self):
+        # Auditoria 08/12: "1.000" era lido como 1,0; em pt-BR é mil.
+        self.assertEqual(carteira.num("1.000"), 1000.0)
+        self.assertEqual(carteira.num("1.000.000"), 1000000.0)
+        self.assertEqual(carteira.num("1.000,50"), 1000.5)
+        self.assertEqual(carteira.num("1,50"), 1.5)
+        self.assertEqual(carteira.num("1.5"), 1.5)
+        self.assertEqual(carteira.num("R$ 2.500"), 2500.0)
+
     def test_table_format_highlight_and_width(self):
         t = self.registrar("1.85 2u Flamengo vence o clássico demais longo para a coluna")
         p = self.last_group_planilha()
