@@ -228,13 +228,24 @@ def wants_channel(dest: str) -> bool:
 
 
 def channel_open(conn, now=None) -> int | None:
-    """Canal pronto para postar: vinculado, licença em dia e instância ligada."""
+    """Canal pronto para postar: vinculado, licença em dia e instância ligada.
+
+    Se as permissões salvas dizem que o bot NÃO pode postar (perms.post False), o canal é
+    pulado aqui — sem tentar enviar a cada 30 min e sem falhar no log. O aviso aparece uma
+    vez no /painel (📍 Onde o bot envia → status_lines). Causa raiz continua operacional:
+    o bot precisa ser admin do canal com "postar mensagens" (canal -1004455798952 no Restrito).
+    Permissões desconhecidas (perms vazio, dado antigo) mantêm o comportamento de antes:
+    tenta enviar e o erro é registrado em note_channel_error."""
     cid = channel_id(conn)
     if cid is None:
         return None
     if (store.DATA_DIR / "desligado").exists():
         return None
     if not store.license_active(conn, now):
+        return None
+    info = channel_info(conn) or {}
+    perms = info.get("perms") or {}
+    if perms and not perms.get("post"):
         return None
     return cid
 

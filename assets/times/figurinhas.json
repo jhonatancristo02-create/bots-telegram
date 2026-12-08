@@ -1,0 +1,498 @@
+{
+  "_meta": {
+    "descricao": "Mapa time -> sticker de verdade (Telegram). NENHUM file_id foi inventado: os campos ficam vazios ate o Jhon pesquisar os packs existentes no Telegram e preencher. file_id e POR BOT: o file_id que funciona no bot da Resenha pode nao funcionar no bot do Restrito — preencha por instancia (config 'figurinhas' no /painel ou na config do grupo), que tem prioridade sobre este arquivo.",
+    "como_pesquisar": "No Telegram, em Busca: nome do time + sticker (ex.: 'Manchester City sticker', 'Brasil sticker', 'Flamengo figurinha'). Ou procure packs de clubes/selecoes no @Stickers / em canais de stickers. Quando achar o sticker certo, copie o file_id (o bot pode mostrar o file_id de um sticker recebido) e cole aqui ou na config da instancia.",
+    "ligas": {
+      "selecoes": "🌎 Seleções",
+      "brasileirao": "🇧🇷 Brasileirão",
+      "premier": "🏴 Premier League",
+      "laliga": "🇪🇸 La Liga",
+      "seriea": "🇮🇹 Serie A",
+      "bundesliga": "🇩🇪 Bundesliga",
+      "ligue1": "🇫🇷 Ligue 1",
+      "champions": "⭐ Champions League"
+    },
+    "campos": {
+      "file_id": "file_id do sticker no Telegram (por bot)",
+      "pack": "nome/link do pack onde o sticker foi achado",
+      "link": "link t.me/addstickers/... do pack, se houver",
+      "nota": "a pesquisar no Telegram / ok / nao achei"
+    }
+  },
+  "times": {
+    "Brasil": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Argentina": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "França": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Alemanha": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Espanha": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Inglaterra": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Portugal": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Itália": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Holanda": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Uruguai": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Bélgica": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Croácia": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Marrocos": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Japão": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Estados Unidos": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "México": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Colômbia": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Flamengo": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Palmeiras": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Corinthians": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "São Paulo": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Santos": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Grêmio": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Internacional": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Atlético-MG": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Cruzeiro": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Botafogo": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Fluminense": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Vasco": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Bahia": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Fortaleza": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Athletico-PR": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Arsenal": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Chelsea": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Liverpool": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Manchester City": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Manchester United": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Tottenham": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Newcastle": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Aston Villa": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "West Ham": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Everton": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Brighton": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Real Madrid": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Barcelona": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Atlético de Madrid": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Sevilla": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Valencia": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Villarreal": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Real Sociedad": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Athletic Bilbao": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Real Betis": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Juventus": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Milan": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Inter": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Napoli": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Roma": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Lazio": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Atalanta": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Fiorentina": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Bologna": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Bayern de Munique": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Borussia Dortmund": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "RB Leipzig": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Bayer Leverkusen": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Eintracht Frankfurt": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Stuttgart": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Wolfsburg": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Borussia Mönchengladbach": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "PSG": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Olympique de Marseille": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Lyon": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Monaco": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Lille": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Nice": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Lens": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Rennes": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Benfica": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    },
+    "Porto": {
+      "file_id": "",
+      "pack": "",
+      "link": "",
+      "nota": "a pesquisar no Telegram"
+    }
+  }
+}

@@ -215,9 +215,21 @@ class TestFutebol(CBase):
         self.assertTrue(any("Ninguém palpitou" in p["text"] for p in self.tg.sent("editMessageText")))
 
     def test_championship_five_rounds(self):
+        self.set_cfg(fut_camp_rounds=5)
         gid = self.start_fut("camp")
         self.assertEqual(self.st()["total"], 5)
+        # Escolha de time na fase pick (Premier: 3 = Manchester City, 7 = Aston Villa).
+        self.press(ALICE, f"cs|{gid}|t|3")
+        self.press(BRUNO, f"cs|{gid}|t|7")
+        self.assertEqual(self.st()["camp_times"], {str(ALICE["id"]): "Manchester City",
+                                                   str(BRUNO["id"]): "Aston Villa"})
         for _ in range(5):
+            for _ in range(3):  # avança a fase pick (só na rodada 1) até abrir os palpites
+                row = cassino._row(self.conn, gid)
+                if row["phase"] == "bet":
+                    break
+                self.clock.t = float(row["phase_ends"]) + 0.1
+                cassino.tick(self.ctx)
             self.set_state(goals=[[20, "a"]])
             self.press(ALICE, f"cs|{gid}|r|2")
             self.press(BRUNO, f"cs|{gid}|r|1")
@@ -675,3 +687,185 @@ class TestLimpezaEVisual(CBase):
         self.press(CAIO, "gp|din|go", mid=900)
         self.assertFalse(any("Dinâmica valendo" in t for t in self.tg.texts_to(GROUP_B)))
         self.assertTrue(any("Dinâmica valendo" in p["text"] for p in self.tg.sent("editMessageText")))
+
+
+class TestCampConfig(unittest.TestCase):
+    def test_default_12_and_presets(self):
+        self.assertEqual(cassino.camp_rounds({}), 12)
+        for v in cassino.CAMP_ROUNDS_PRESETS:
+            self.assertEqual(cassino.camp_rounds({"fut_camp_rounds": v}), v)
+        self.assertEqual(cassino.camp_rounds({"fut_camp_rounds": 7}), 12)  # fora dos presets: padrão
+
+    def test_twelve_rounds_fit_in_five_minutes(self):
+        # 12 rodadas × (8 s janela + 6 passos × 2 s + 2 s pausa) + 15 s de escolha de time.
+        per_round = cassino.CAMP_BET_SECONDS + 6 * cassino.CAMP_LIVE_STEP + cassino.CAMP_PAUSE
+        total = cassino.CAMP_PICK_SECONDS + 12 * per_round
+        self.assertLessEqual(total, 300)
+        self.assertGreater(total, 240)  # ~4,5 min: nem corrido demais, nem os 12 min de antes
+
+
+class TestChampionshipPick(CBase):
+    def start_fut(self, modo="unica"):
+        self.press(CAIO, "gp|s|futebol")
+        self.assertIn("gp|fut|l|premier", datas(self.tg.sent("editMessageText")[-1]))
+        self.press(CAIO, "gp|fut|l|premier")
+        self.assertIn(f"gp|fut|go|premier|{modo}", datas(self.tg.sent("editMessageText")[-1]))
+        self.press(CAIO, f"gp|fut|go|premier|{modo}")
+        g = self.g()
+        self.assertIsNotNone(g)
+        return int(g["id"])
+
+    def _start_camp(self, rounds=5):
+        self.set_cfg(fut_camp_rounds=rounds)
+        return self.start_fut("camp")
+
+    def _advance_to_bet(self, gid):
+        for _ in range(3):  # avança a fase pick (só na rodada 1) até abrir os palpites
+            row = cassino._row(self.conn, gid)
+            if row["phase"] == "bet":
+                return
+            self.clock.t = float(row["phase_ends"]) + 0.1
+            cassino.tick(self.ctx)
+
+    def _run_round(self, gid, goals):
+        self._advance_to_bet(gid)
+        self.set_state(goals=goals)
+        self.press(ALICE, f"cs|{gid}|r|2")
+        self.press(BRUNO, f"cs|{gid}|r|1")
+        for _ in range(30):
+            row = cassino._row(self.conn, gid)
+            if row["status"] != "active" or (row["phase"] == "bet" and json.loads(row["state"])["rodada"] > 1
+                                             and not json.loads(row["state"])["bets"]):
+                break
+            self.clock.t = float(row["phase_ends"]) + 0.1
+            cassino.tick(self.ctx)
+
+    def test_pick_phase_shows_teams(self):
+        gid = self._start_camp()
+        row = cassino._row(self.conn, gid)
+        self.assertEqual(row["phase"], "pick")
+        text, kb = cassino.render(row, self.st(), "pick")
+        self.assertIn("Escolha o seu time", text)
+        btns = [b for r in kb["inline_keyboard"] for b in r]
+        self.assertIn(f"cs|{gid}|t|3", [b["callback_data"] for b in btns])
+        self.assertTrue(any("Manchester City" in b["text"] for b in btns))
+
+    def test_pick_team_and_table(self):
+        gid = self._start_camp()
+        self.press(ALICE, f"cs|{gid}|t|3")  # Manchester City
+        self.press(BRUNO, f"cs|{gid}|t|7")  # Aston Villa
+        self.assertEqual(self.st()["camp_times"], {str(ALICE["id"]): "Manchester City",
+                                                   str(BRUNO["id"]): "Aston Villa"})
+        self._run_round(gid, [[20, "a"]])
+        camp = self.st()["camp"]
+        # Rodada 1: Man City (casa) x Aston Villa (fora), gol fora → Aston Villa vence.
+        self.assertEqual(camp[str(BRUNO["id"])]["pts"], 3)
+        self.assertEqual(camp[str(ALICE["id"])]["pts"], 0)
+        texts = [p["text"] for p in self.tg.sent()]
+        self.assertTrue(any("Tabela do campeonato" in t for t in texts))
+
+    def test_twelve_rounds_championship(self):
+        gid = self._start_camp(rounds=12)
+        self.assertEqual(self.st()["total"], 12)
+        self.press(ALICE, f"cs|{gid}|t|3")
+        self.press(BRUNO, f"cs|{gid}|t|7")
+        for _ in range(12):
+            self._run_round(gid, [[20, "a"]])
+        self.assertEqual(cassino._row(self.conn, gid)["status"], "done")
+        champ = [p["text"] for p in self.tg.sent() if "Classificação do campeonato" in p["text"]]
+        self.assertEqual(len(champ), 1)
+        self.assertIn("pts", champ[0])
+        self.assertIn("Campeão", champ[0])
+
+    def test_single_match_has_no_pick(self):
+        gid = self.start_fut("unica")
+        self.assertEqual(cassino._row(self.conn, gid)["phase"], "bet")
+        self.assertEqual(self.st()["total"], 1)
+
+
+class TestFigurinhas(unittest.TestCase):
+    def test_map_covers_all_leagues_and_invents_nothing(self):
+        data = cassino._figurinhas_file()
+        times = data.get("times") or {}
+        for liga, (_nome, teams) in cassino.LIGAS.items():
+            for team in teams:
+                self.assertIn(team, times, liga)
+                entry = times[team]
+                self.assertEqual(entry.get("file_id"), "", team)  # nenhum file_id inventado
+                self.assertEqual(entry.get("nota"), "a pesquisar no Telegram")
+        self.assertEqual(cassino.sticker_id(None, "Manchester City"), "")
+
+    def test_sticker_id_prefers_instance_config(self):
+        cfg = {"figurinhas": {"Manchester City": {"file_id": "CAAC123"}}}
+        self.assertEqual(cassino.sticker_id(cfg, "Manchester City"), "CAAC123")
+        self.assertEqual(cassino.sticker_id({"figurinhas": {"Manchester City": "CAAC999"}}, "Manchester City"),
+                         "CAAC999")
+        self.assertEqual(cassino.sticker_id(cfg, "Aston Villa"), "")
+
+    def test_send_team_stickers_sends_nothing_without_file_id(self):
+        import telegram_api
+        tg = telegram_api.Telegram(dry_run=True)
+        ctx = type("Ctx", (), {"tg": tg})()
+        sent = cassino.send_team_stickers(ctx, -100, {}, "Manchester City", "Aston Villa")
+        self.assertEqual(sent, [])
+        self.assertEqual([a for a in tg.actions if a["method"] == "sendSticker"], [])
+
+    def test_send_sticker_dry_run(self):
+        import telegram_api
+        tg = telegram_api.Telegram(dry_run=True)
+        resp = tg.send_sticker(-100, "CAAC123")
+        self.assertTrue(tg.actions)
+        self.assertEqual(tg.actions[-1]["method"], "sendSticker")
+
+
+class TestLogFixes(CBase):
+    def test_schedule_delete_dedupes(self):
+        a = store.schedule_message_delete(self.conn, GROUP_B, 123, "2030-01-01T00:00:00")
+        b = store.schedule_message_delete(self.conn, GROUP_B, 123, "2030-01-01T00:00:00")
+        self.assertEqual(a, b)
+        rows = self.conn.execute("SELECT COUNT(*) n FROM pending_deletes WHERE message_id=123").fetchone()["n"]
+        self.assertEqual(rows, 1)
+
+    def test_channel_open_skips_when_no_post(self):
+        import destinos
+        destinos.set_channel(self.conn, {"id": -1004455798952, "title": "Canal"},
+                             {"admin": True, "post": False, "edit": True, "delete": True, "invite": True})
+        self.assertIsNone(destinos.channel_open(self.conn))
+        destinos.set_channel(self.conn, {"id": -1004455798952, "title": "Canal"},
+                             {"admin": True, "post": True, "edit": True, "delete": True, "invite": True})
+        self.assertEqual(destinos.channel_open(self.conn), -1004455798952)
+
+    def test_migrate_v6_turns_resenha_games_on_once(self):
+        cfg = store.group_config(self.conn, RESENHA)
+        cfg["brincadeiras"] = False
+        for k in cassino.RAPIDOS_KEYS:
+            cfg[k] = False
+        store.set_group_config(self.conn, RESENHA, cfg)
+        self.conn.commit()
+        out = cassino.migrate_v6(self.conn)
+        self.assertTrue(out)
+        cfg2 = store.group_config(self.conn, RESENHA)
+        self.assertTrue(cfg2["brincadeiras"])
+        self.assertTrue(all(cfg2[k] for k in cassino.RAPIDOS_KEYS))
+        self.assertEqual(cassino.migrate_v6(self.conn), [])  # segunda vez: não religa nada
+
+
+class TestHttpCache(unittest.TestCase):
+    def test_http_get_json_caches_per_url(self):
+        import io
+        from unittest import mock
+        import jogos
+        jogos._JSON_CACHE.clear()
+        calls = {"n": 0}
+
+        def fake_urlopen(req, timeout=None):
+            calls["n"] += 1
+            return io.BytesIO(b'{"a": 1}')
+
+        with mock.patch.object(jogos.urllib.request, "urlopen", fake_urlopen):
+            self.assertEqual(jogos.http_get_json("https://x.test/a"), {"a": 1})
+            self.assertEqual(jogos.http_get_json("https://x.test/a"), {"a": 1})
+            self.assertEqual(calls["n"], 1)
+            jogos.http_get_json("https://x.test/b")
+            self.assertEqual(calls["n"], 2)
+        jogos._JSON_CACHE.clear()
