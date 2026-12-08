@@ -30,12 +30,20 @@ LIVE_STEP = 4.0                    # s entre edições da partida (cada passo = 
 PAUSE = 8.0                        # s entre partidas do campeonato / mãos do 21
 CAMP_ROUNDS = 5                    # legado: total antigo do campeonato; hoje vale fut_camp_rounds (config)
 CAMP_ROUNDS_PRESETS = (5, 8, 12, 20)
-CAMP_BET_SECONDS = 8               # janela de palpites no campeonato (ritmo rápido)
-CAMP_LIVE_STEP = 2.0               # s entre passos do ao vivo no campeonato (cada passo = 15 min de jogo)
-CAMP_PAUSE = 2.0                   # s entre rodadas do campeonato
-CAMP_PICK_SECONDS = 15             # janela para cada jogador escolher o time antes da rodada 1
-# Orçamento do campeonato rápido: 12 rodadas × (8 s janela + 6 passos × 2 s + 2 s pausa)
-# + 15 s de escolha de time = 279 s (~4,5 min). Partida única continua no ritmo normal.
+CAMP_RITMOS = ("lento", "normal")
+# Ritmo LENTO (padrão v2, pedido do Jhon 08/12): ~1 min por rodada.
+CAMP_BET_SECONDS = 20              # janela de palpites no campeonato lento
+CAMP_LIVE_STEP = 6.0               # s entre passos do ao vivo no campeonato lento (cada passo = 15 min de jogo)
+CAMP_PAUSE = 4.0                   # s entre rodadas do campeonato lento
+CAMP_PICK_SECONDS = 60             # janela para cada jogador escolher o time (ou até todos escolherem / admin começar)
+# Ritmo NORMAL (ritmo rápido da v1): ~22 s por rodada.
+CAMP_BET_SECONDS_NORMAL = 8
+CAMP_LIVE_STEP_NORMAL = 2.0
+CAMP_PAUSE_NORMAL = 2.0
+CAMP_PICK_SECONDS_NORMAL = 15
+# Orçamento do campeonato lento: 12 rodadas × (20 s janela + 6 passos × 6 s + 4 s pausa)
+# + 60 s de escolha de time = 780 s (~13 min). Ritmo normal: 15 s + 12 × 22 s = 279 s (~4,5 min).
+# Partida única continua no ritmo normal de sempre.
 MESA_SIZE = 6
 BJ_HANDS = 3
 BJ_HAND_SECONDS = 45
@@ -102,23 +110,49 @@ def camp_rounds(cfg: dict[str, Any]) -> int:
     return _pick(cfg, "fut_camp_rounds", CAMP_ROUNDS_PRESETS, 12)
 
 
+def camp_ritmo(cfg: dict[str, Any] | None) -> str:
+    """Ritmo do campeonato: 'lento' (padrão v2, ~1 min por rodada) ou 'normal' (rápido da v1)."""
+    v = (cfg or {}).get("fut_camp_ritmo")
+    return v if v in CAMP_RITMOS else "lento"
+
+
+def camp_budget(cfg: dict[str, Any] | None, rounds: int = 12) -> tuple[float, float, float]:
+    """(segundos por rodada, total do campeonato em s, escolha de time em s) no ritmo da config."""
+    if camp_ritmo(cfg) == "normal":
+        return (CAMP_BET_SECONDS_NORMAL + 6 * CAMP_LIVE_STEP_NORMAL + CAMP_PAUSE_NORMAL,
+                CAMP_PICK_SECONDS_NORMAL + rounds * (CAMP_BET_SECONDS_NORMAL + 6 * CAMP_LIVE_STEP_NORMAL + CAMP_PAUSE_NORMAL),
+                CAMP_PICK_SECONDS_NORMAL)
+    return (CAMP_BET_SECONDS + 6 * CAMP_LIVE_STEP + CAMP_PAUSE,
+            CAMP_PICK_SECONDS + rounds * (CAMP_BET_SECONDS + 6 * CAMP_LIVE_STEP + CAMP_PAUSE),
+            CAMP_PICK_SECONDS)
+
+
+def camp_budget_text(cfg: dict[str, Any] | None, rounds: int = 12) -> str:
+    _, total, _ = camp_budget(cfg, rounds)
+    return f"~{int(round(total / 60))} min"
+
+
 def _bet_seconds(cfg: dict[str, Any], state: dict[str, Any]) -> int:
-    """Janela de palpites: curta no campeonato (ritmo rápido), normal na partida única."""
-    if state.get("modo") == "camp" and cfg.get("fut_camp_rapido", True):
-        return CAMP_BET_SECONDS
+    """Janela de palpites: ritmo do campeonato no modo camp, normal na partida única."""
+    if state.get("modo") == "camp":
+        return CAMP_BET_SECONDS_NORMAL if camp_ritmo(cfg) == "normal" else CAMP_BET_SECONDS
     return janela(cfg)
 
 
 def _live_step(state: dict[str, Any], cfg: dict[str, Any] | None = None) -> float:
-    if state.get("modo") == "camp" and (cfg is None or cfg.get("fut_camp_rapido", True)):
-        return CAMP_LIVE_STEP
+    if state.get("modo") == "camp":
+        return CAMP_LIVE_STEP_NORMAL if camp_ritmo(cfg) == "normal" else CAMP_LIVE_STEP
     return LIVE_STEP
 
 
 def _pause_seconds(state: dict[str, Any], cfg: dict[str, Any] | None = None) -> float:
-    if state.get("modo") == "camp" and (cfg is None or cfg.get("fut_camp_rapido", True)):
-        return CAMP_PAUSE
+    if state.get("modo") == "camp":
+        return CAMP_PAUSE_NORMAL if camp_ritmo(cfg) == "normal" else CAMP_PAUSE
     return PAUSE
+
+
+def _pick_seconds(cfg: dict[str, Any] | None) -> int:
+    return CAMP_PICK_SECONDS_NORMAL if camp_ritmo(cfg) == "normal" else CAMP_PICK_SECONDS
 
 
 def enabled(cfg: dict[str, Any], kind: str) -> bool:
@@ -233,10 +267,11 @@ def start(ctx, chat_id: int, kind: str, uid: int, *, liga: str | None = None, mo
         if kind == "futebol":
             liga = liga if liga in LIGAS else (cfg.get("fut_liga") if cfg.get("fut_liga") in LIGAS else "brasileirao")
             if modo == "camp":
-                # Campeonato: primeiro cada jogador escolhe o time (fase "pick", 15 s);
-                # o confronto da rodada 1 só é sorteado depois das escolhas (_fut_advance).
+                # Campeonato: primeiro cada jogador escolhe o time (fase "pick", ~1 min ou até
+                # todos os que entraram escolherem / o admin começar); o confronto da rodada 1
+                # só é sorteado depois das escolhas (_fut_advance).
                 state = _fut_new(liga, "camp", 1, {}, rounds=camp_rounds(cfg), camp_times={})
-                phase, ends = "pick", now + CAMP_PICK_SECONDS
+                phase, ends = "pick", now + _pick_seconds(cfg)
             else:
                 state = _fut_new(liga, modo, 1, [])
                 phase, ends = "bet", now + janela(cfg)
@@ -258,7 +293,7 @@ def start(ctx, chat_id: int, kind: str, uid: int, *, liga: str | None = None, mo
         gid = int(cur.lastrowid)
         conn.commit()
     g = _row(conn, gid)
-    text, kb = render(g, state, phase)
+    text, kb = render(g, state, phase, cfg)
     resp = tg.send_message(chat_id, text, reply_markup=kb)
     mid = _mid(resp)
     if not (resp or {}).get("ok", True) or not mid:
@@ -337,7 +372,10 @@ FLAGS = {
 CLUB_BADGES = ["🔴", "🟢", "🔵", "🟡", "🟠", "🟣", "⚫", "⚪", "🟤"]
 
 SCORERS = {
-    "Brasil": ["Vini Jr.", "Rodrygo", "Raphinha", "Endrick", "Bruno Guimarães"],
+    # Elencos atualizados em 08/12/2026 (temporada 2026/27 em andamento; artilharia e
+    # transferências do verão 2026 conferidas na web). Quem não foi confirmado ficou
+    # como estava e está marcado como "a confirmar" no relatório da v2.
+    "Brasil": ["Vini Jr.", "Rodrygo", "Raphinha", "Estêvão", "Bruno Guimarães"],
     "Argentina": ["Messi", "Lautaro", "Julián Álvarez", "Mac Allister"],
     "França": ["Mbappé", "Dembélé", "Griezmann", "Thuram"],
     "Alemanha": ["Musiala", "Wirtz", "Havertz", "Füllkrug"],
@@ -354,32 +392,32 @@ SCORERS = {
     "Estados Unidos": ["Pulisic", "Balogun", "Weah", "Reyna"],
     "México": ["Giménez", "Lozano", "Quiñones", "Antuna"],
     "Colômbia": ["Luis Díaz", "James", "Córdoba", "Arias"],
-    "Flamengo": ["Pedro", "Arrascaeta", "Gabigol", "Bruno Henrique"],
-    "Palmeiras": ["Raphael Veiga", "Estêvão", "Flaco López", "Rony"],
-    "Corinthians": ["Yuri Alberto", "Memphis", "Garro", "Romero"],
+    "Flamengo": ["Pedro", "Arrascaeta", "Samuel Lino", "Bruno Henrique"],
+    "Palmeiras": ["Flaco López", "Maurício", "Raphael Veiga", "Vitor Roque"],
+    "Corinthians": ["Yuri Alberto", "Memphis", "Garro", "Kaio César"],
     "São Paulo": ["Lucas Moura", "Calleri", "Luciano", "Ferreira"],
-    "Santos": ["Guilherme", "Neymar", "Soteldo", "Tiquinho"],
-    "Grêmio": ["Cristaldo", "Braithwaite", "Pavón", "Edenilson"],
+    "Santos": ["Gabigol", "Neymar", "Guilherme", "Rollheiser"],
+    "Grêmio": ["Carlos Vinícius", "Cristaldo", "Braithwaite", "Pavón"],
     "Internacional": ["Alan Patrick", "Valencia", "Borré", "Wesley"],
-    "Atlético-MG": ["Hulk", "Paulinho", "Scarpa", "Bernard"],
-    "Cruzeiro": ["Matheus Pereira", "Gabigol", "Kaio Jorge", "William"],
-    "Botafogo": ["Savarino", "Luiz Henrique", "Tiquinho", "Eduardo"],
-    "Fluminense": ["Cano", "Arias", "Keno", "Martinelli"],
-    "Vasco": ["Coutinho", "Vegetti", "Payet", "David"],
+    "Atlético-MG": ["Hulk", "Rony", "Scarpa", "Bernard"],
+    "Cruzeiro": ["Kaio Jorge", "Matheus Pereira", "William", "Christian"],
+    "Botafogo": ["Danilo", "Savarino", "Arthur Cabral", "Montoro"],
+    "Fluminense": ["Cano", "John Kennedy", "Keno", "Serna"],
+    "Vasco": ["Coutinho", "Vegetti", "Nuno Moreira", "Rayan"],
     "Bahia": ["Everton Ribeiro", "Luciano Juba", "Cauly", "Everaldo"],
     "Fortaleza": ["Lucero", "Pikachu", "Moisés", "Marinho"],
     "Athletico-PR": ["Viveros", "Zapelli", "Cuello", "Canobbio"],
-    "Arsenal": ["Saka", "Havertz", "Ødegaard", "Martinelli"],
-    "Chelsea": ["Palmer", "Jackson", "Madueke", "Nkunku"],
-    "Liverpool": ["Salah", "Díaz", "Núñez", "Szoboszlai"],
-    "Manchester City": ["Haaland", "Foden", "De Bruyne", "Bernardo Silva"],
-    "Manchester United": ["Rashford", "Bruno Fernandes", "Garnacho", "Højlund"],
-    "Tottenham": ["Son", "Maddison", "Kulusevski", "Richarlison"],
-    "Newcastle": ["Isak", "Gordon", "Bruno Guimarães", "Barnes"],
-    "Aston Villa": ["Watkins", "Rogers", "Bailey", "McGinn"],
-    "West Ham": ["Bowen", "Kudus", "Paquetá", "Antonio"],
-    "Everton": ["Calvert-Lewin", "McNeil", "Doucouré", "Harrison"],
-    "Brighton": ["Mitoma", "Welbeck", "Pedro", "João Pedro"],
+    "Arsenal": ["Saka", "Havertz", "Gyökeres", "Ødegaard"],
+    "Chelsea": ["João Pedro", "Palmer", "Rogers", "Estêvão"],
+    "Liverpool": ["Isak", "Salah", "Wirtz", "Ekitiké"],
+    "Manchester City": ["Haaland", "Cherki", "Foden", "Doku"],
+    "Manchester United": ["Bruno Fernandes", "Mbeumo", "Cunha", "Šeško"],
+    "Tottenham": ["Kudus", "Richarlison", "Xavi Simons", "Maddison"],
+    "Newcastle": ["Barnes", "Gordon", "Woltemade", "Bruno Guimarães"],
+    "Aston Villa": ["Jackson", "Watkins", "McGinn", "Guessand"],
+    "West Ham": ["Bowen", "Paquetá", "Summerville", "Füllkrug"],
+    "Everton": ["Barry", "Grealish", "Ndiaye", "Dewsbury-Hall"],
+    "Brighton": ["Mitoma", "Welbeck", "Minteh", "Rutter"],
     "Real Madrid": ["Mbappé", "Vinícius Jr.", "Bellingham", "Rodrygo"],
     "Barcelona": ["Lewandowski", "Yamal", "Raphinha", "Pedri"],
     "Atlético de Madrid": ["Griezmann", "Álvarez", "Correa", "Llorente"],
@@ -389,30 +427,30 @@ SCORERS = {
     "Real Sociedad": ["Oyarzabal", "Kubo", "Becker", "Barrenetxea"],
     "Athletic Bilbao": ["Williams", "Guruzeta", "Sancet", "Berenguer"],
     "Real Betis": ["Isco", "Lo Celso", "Fornals", "Chimy Ávila"],
-    "Juventus": ["Vlahović", "Yıldız", "Koopmeiners", "Weah"],
-    "Milan": ["Leão", "Pulisic", "Morata", "Reijnders"],
+    "Juventus": ["Vlahović", "Yıldız", "Koopmeiners", "David"],
+    "Milan": ["Leão", "Pulisic", "Nkunku", "Modrić"],
     "Inter": ["Lautaro", "Thuram", "Barella", "Çalhanoğlu"],
-    "Napoli": ["Lukaku", "Kvaratskhelia", "McTominay", "Politano"],
+    "Napoli": ["De Bruyne", "Lukaku", "McTominay", "Politano"],
     "Roma": ["Dybala", "Dovbyk", "Soulé", "Pellegrini"],
     "Lazio": ["Zaccagni", "Castellanos", "Pedro", "Guendouzi"],
     "Atalanta": ["Retegui", "Lookman", "De Ketelaere", "Pašalić"],
     "Fiorentina": ["Kean", "Gudmundsson", "Beltrán", "Colpani"],
     "Bologna": ["Orsolini", "Odgaard", "Ndoye", "Castro"],
-    "Bayern de Munique": ["Kane", "Musiala", "Olise", "Sané"],
-    "Borussia Dortmund": ["Guirassy", "Adeyemi", "Brandt", "Gittens"],
-    "RB Leipzig": ["Openda", "Šeško", "Baumgartner", "Simons"],
-    "Bayer Leverkusen": ["Wirtz", "Schick", "Boniface", "Frimpong"],
-    "Eintracht Frankfurt": ["Ekitiké", "Marmoush", "Larsson", "Götze"],
+    "Bayern de Munique": ["Kane", "Musiala", "Olise", "Díaz"],
+    "Borussia Dortmund": ["Guirassy", "Adeyemi", "Brandt", "Bellingham"],
+    "RB Leipzig": ["Openda", "Nusa", "Baumgartner", "Rômulo"],
+    "Bayer Leverkusen": ["Schick", "Hofmann", "Tella", "Kofane"],
+    "Eintracht Frankfurt": ["Burkardt", "Larsson", "Götze", "Doan"],
     "Stuttgart": ["Undav", "Demirović", "Führich", "Millot"],
     "Wolfsburg": ["Wind", "Amoura", "Majer", "Svanberg"],
     "Borussia Mönchengladbach": ["Plea", "Kleindienst", "Honorat", "Hack"],
     "PSG": ["Dembélé", "Barcola", "Doué", "Kvaratskhelia"],
-    "Olympique de Marseille": ["Greenwood", "Wahi", "Rabiot", "Maupay"],
-    "Lyon": ["Lacazette", "Cherki", "Mikautadze", "Fofana"],
-    "Monaco": ["Ben Yedder", "Balogun", "Minamino", "Akliouche"],
+    "Olympique de Marseille": ["Greenwood", "Aubameyang", "Paixão", "Weah"],
+    "Lyon": ["Mikautadze", "Fofana", "Tolisso", "Maitland-Niles"],
+    "Monaco": ["Balogun", "Minamino", "Akliouche", "Ilenikhena"],
     "Lille": ["David", "Cabella", "Zhegrova", "Haraldsson"],
-    "Nice": ["Moffi", "Boga", "Guessand", "Laborde"],
-    "Lens": ["Sotoca", "Thomasson", "Wahi", "Said"],
+    "Nice": ["Moffi", "Boga", "Laborde", "Diop"],
+    "Lens": ["Sotoca", "Thomasson", "Said", "Édouard"],
     "Rennes": ["Kalimuendo", "Blas", "Gouiri", "Bourigeaud"],
     "Benfica": ["Pavlidis", "Di María", "Aktürkoğlu", "Amdouni"],
     "Porto": ["Samu", "Pepê", "Galeno", "Evanilson"],
@@ -518,6 +556,67 @@ def send_team_stickers(ctx, chat_id: int, cfg: dict[str, Any] | None, *teams: st
     return sent
 
 
+# ---------------------------------------------------------------------------
+# Odds por time (só exibição — nunca mudam placar, resultado ou pontos)
+# ---------------------------------------------------------------------------
+# Base em assets/times/odds.json (valores iniciais, favorito = odd menor). A config
+# por instância ("odds": {time: 1.80}) tem prioridade sobre o arquivo, como nas
+# figurinhas. Para ajustar: edite o número no arquivo ou na config do grupo.
+_ODDS_PATH = None
+_ODDS_CACHE: dict[str, float] | None = None
+
+
+def _odds_file() -> dict[str, float]:
+    global _ODDS_CACHE
+    if _ODDS_CACHE is not None:
+        return _ODDS_CACHE
+    data: dict[str, float] = {}
+    try:
+        from pathlib import Path as _Path
+        path = _Path(__file__).resolve().parent / "assets" / "times" / "odds.json"
+        if path.is_file():
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            times = raw.get("times") or {}
+            for team, entry in times.items():
+                if isinstance(entry, dict):
+                    try:
+                        data[str(team)] = float(entry.get("odd") or 0)
+                    except (TypeError, ValueError):
+                        continue
+                elif isinstance(entry, (int, float)):
+                    data[str(team)] = float(entry)
+    except (OSError, ValueError, json.JSONDecodeError):
+        data = {}
+    _ODDS_CACHE = {t: o for t, o in data.items() if o > 0}
+    return _ODDS_CACHE
+
+
+def odds_map(cfg: dict[str, Any] | None = None) -> dict[str, float]:
+    """time -> odd. A config por instância tem prioridade sobre o arquivo."""
+    out = dict(_odds_file())
+    override = (cfg or {}).get("odds") or {}
+    if isinstance(override, dict):
+        for team, entry in override.items():
+            try:
+                val = float(entry.get("odd")) if isinstance(entry, dict) else float(entry)
+            except (TypeError, ValueError):
+                continue
+            if val > 0:
+                out[str(team)] = val
+    return out
+
+
+def odd_of(cfg: dict[str, Any] | None, team: str) -> float | None:
+    """Odd do time, ou None se não estiver no mapa. Formato decimal (ex.: 1.80)."""
+    val = odds_map(cfg).get(team)
+    return val if val and val > 0 else None
+
+
+def fmt_odd(cfg: dict[str, Any] | None, team: str) -> str:
+    odd = odd_of(cfg, team)
+    return f"{odd:.2f}" if odd else "—"
+
+
 def _scorer(team: str) -> str:
     return random.choice(SCORERS.get(team) or GENERIC_SCORERS)
 
@@ -575,7 +674,8 @@ def _fut_new(liga: str, modo: str, rodada: int, camp: Any, *, rounds: int | None
             "home": home, "away": away, "goals": goals, "events": _fut_events(home, away, goals),
             "minute": 0, "bets": {}, "mesas": [], "temps": [],
             "camp": camp if isinstance(camp, dict) else {},
-            "camp_times": dict(camp_times or {})}
+            "camp_times": dict(camp_times or {}),
+            "pick_joined": [], "table_mid": None}
 
 
 def fut_score(state: dict[str, Any], minute: int | None = None) -> tuple[int, int]:
@@ -626,6 +726,8 @@ def _fut_scoreboard(state: dict[str, Any], minute: int | None = None) -> str:
 
 
 def _fut_events_lines(state: dict[str, Any], upto: int) -> list[str]:
+    """Acontecimentos do jogo, cada um entre backticks (`...`) — no Telegram fica em
+    destaque/monospace. Ex.: `⚽ 23' Haaland marca para o Manchester City!`"""
     evs = state.get("events")
     if evs is None:                                   # partidas começadas antes desta versão
         evs = [[t, "goal", side, ""] for t, side in state["goals"]]
@@ -634,80 +736,150 @@ def _fut_events_lines(state: dict[str, Any], upto: int) -> list[str]:
         if int(t) > upto:
             continue
         team = state["home"] if side == "h" else state["away"]
-        extra = f" — {escape(detail)}" if detail else ""
-        lines.append(f"{int(t)}' {EVENT_TXT.get(kind, kind)} · {badge(team)} {escape(team)}{extra}")
+        if kind == "goal":
+            if detail:
+                lines.append(f"`⚽ {int(t)}' {escape(detail)} marca para o {escape(team)}!`")
+            else:
+                lines.append(f"`⚽ {int(t)}' Gol do {escape(team)}!`")
+            continue
+        extra = f" · {escape(detail)}" if detail else ""
+        lines.append(f"`{EVENT_TXT.get(kind, kind)} {int(t)}' · {escape(team)}{extra}`")
     return lines
+
+
+def _camp_table_rows(state: dict[str, Any]) -> list[tuple[int, int, int, str, str, int, int, int]]:
+    """Linhas da tabela de pontos corridos, já ordenadas: (pts, hits, delta, nome, time, v, e, d)."""
+    camp = state.get("camp") or {}
+    times = state.get("camp_times") or {}
+    rows = []
+    for uid, c in camp.items():
+        pts, v, e, d = int(c.get("pts", 0)), int(c.get("v", 0)), int(c.get("e", 0)), int(c.get("d", 0))
+        if not (pts or v or e or d):
+            continue
+        rows.append((pts, int(c.get("hits", 0)), int(c.get("delta", 0)), c.get("name") or "?",
+                     times.get(str(uid)) or c.get("team") or "", v, e, d))
+    rows.sort(key=lambda r: (-r[0], -r[1], -r[2]))
+    return rows
 
 
 def _camp_table_lines(state: dict[str, Any]) -> list[str]:
     """Tabela de pontos corridos do campeonato (vitória 3, empate 1, derrota 0)."""
-    camp = state.get("camp") or {}
-    rows = [(c.get("pts", 0), c.get("hits", 0), c.get("delta", 0), c.get("name") or "?")
-            for c in camp.values() if c.get("pts", 0) or c.get("v", 0) or c.get("e", 0) or c.get("d", 0)]
+    rows = _camp_table_rows(state)
     if not rows:
         return []
-    rows.sort(key=lambda r: (-r[0], -r[1], -r[2]))
     medals = {1: "🥇", 2: "🥈", 3: "🥉"}
     lines = ["", "🏆 <b>Tabela do campeonato</b>"]
-    for i, (pts, hits, _delta, name) in enumerate(rows[:10], 1):
-        lines.append(f"{medals.get(i, f'{i}.')} {escape(name)} — <b>{pts} pt{'s' if pts != 1 else ''}</b> · {hits} acerto(s)")
+    for i, (pts, hits, _delta, name, team, v, e, d) in enumerate(rows[:10], 1):
+        team_txt = f" ({escape(team)})" if team else ""
+        lines.append(f"{medals.get(i, f'{i}.')} {escape(name)}{team_txt} — <b>{pts} pt{'s' if pts != 1 else ''}</b> · {v}V {e}E {d}D")
     return lines
 
 
-def _fut_pick_text(state: dict[str, Any], secs: int | None = None) -> str:
-    liga = LIGAS[state["liga"]][0]
-    picked = state.get("camp_times") or {}
-    lines = [f"🏆 <b>Campeonato</b> · {liga} · {state['total']} rodadas",
-             "",
-             "👆 <b>Escolha o seu time!</b> Toque no time que você vai defender no campeonato.",
-             "Quem não escolher joga com um time sorteado.",
-             "",
-             f"👥 Já escolheram: <b>{len(picked)}</b> · ⏳ começa em <b>{secs or CAMP_PICK_SECONDS}s</b>",
-             "",
-             "Depois das escolhas, cada rodada é simulada ao vivo, como o futebol de sempre —",
-             f"o campeonato inteiro leva ~{int(round((state['total'] * (CAMP_BET_SECONDS + 6 * CAMP_LIVE_STEP + CAMP_PAUSE) + CAMP_PICK_SECONDS) / 60))} min."]
+def _camp_table_text(state: dict[str, Any]) -> str:
+    """Texto da mensagem própria da tabela (uma mensagem só, editada a cada rodada)."""
+    rows = _camp_table_rows(state)
+    lines = ["🏆 <b>Tabela do campeonato</b>", ""]
+    if not rows:
+        lines.append("Ninguém pontuou ainda.")
+    medals = {1: "🥇", 2: "🥈", 3: "🥉"}
+    for i, (pts, hits, _delta, name, team, v, e, d) in enumerate(rows[:10], 1):
+        team_txt = f" ({escape(team)})" if team else ""
+        lines.append(f"{medals.get(i, f'{i}.')} {escape(name)}{team_txt} — <b>{pts} pt{'s' if pts != 1 else ''}</b> · {v}V {e}E {d}D")
+    lines += ["", "📊 Vitória 3 pts · Empate 1 pt · Derrota 0"]
     return "\n".join(lines)
 
 
-def _fut_pick_kb(gid: int, state: dict[str, Any]) -> dict[str, Any]:
+def _update_table_message(ctx, g, state: dict[str, Any]) -> None:
+    """Envia a mensagem da tabela na 1ª rodada e edita a mesma mensagem nas seguintes.
+    Só existe no campeonato; nunca entra no slot de apagar."""
+    if state.get("modo") != "camp":
+        return
+    if not _camp_table_rows(state):
+        return
+    text = _camp_table_text(state)
+    mid = state.get("table_mid")
+    if mid:
+        resp = ctx.tg.edit_message_text(int(g["chat_id"]), int(mid), text, reply_markup={"inline_keyboard": []})
+        if (resp or {}).get("ok", True) or "not modified" in str((resp or {}).get("description") or ""):
+            return
+    resp = ctx.tg.send_message(int(g["chat_id"]), text)
+    new_mid = _mid(resp)
+    if new_mid:
+        state["table_mid"] = int(new_mid)
+
+
+def _fut_pick_text(state: dict[str, Any], secs: int | None = None, cfg: dict[str, Any] | None = None) -> str:
+    liga = LIGAS[state["liga"]][0]
+    picked = state.get("camp_times") or {}
+    joined = state.get("pick_joined") or []
+    ritmo = camp_ritmo(cfg)
+    _, total_s, pick_s = camp_budget(cfg, int(state["total"]))
+    lines = [f"🏆 <b>Campeonato</b> · {liga} · {state['total']} rodadas · ritmo {ritmo} (~{int(round(total_s / 60))} min)",
+             "",
+             "👆 <b>Escolha o seu time!</b> Cada time só pode ser de UMA pessoa — time com 🔒 já foi escolhido.",
+             "Toque em 🙋 Quero jogar para entrar, depois toque no seu time.",
+             "Errou o time? Toque em ❌ Tirar meu time e escolha outro.",
+             "A odd está ao lado de cada time (favorito = odd menor).",
+             "",
+             f"👥 Entraram: <b>{len(joined)}</b> · Já escolheram: <b>{len(picked)}</b> · ⏳ começa em <b>{secs if secs is not None else pick_s}s</b>",
+             "Começa quando todos os que entraram escolherem, ou quando o admin tocar em ▶ Começar agora.",
+             "",
+             "Depois das escolhas, cada rodada é simulada ao vivo, como o futebol de sempre —",
+             "placar e lances numa mensagem só, tabela em outra, tudo sem spam."]
+    return "\n".join(lines)
+
+
+def _fut_pick_kb(gid: int, state: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Um botão por time, com a odd. Time já escolhido por outro jogador: 🔒."""
     teams = LIGAS[state["liga"]][1]
+    taken = dict(state.get("camp_times") or {})
     rows: list[list[dict[str, str]]] = []
     pair: list[dict[str, str]] = []
     for i, team in enumerate(teams):
-        pair.append({"text": f"{badge(team)} {team}", "callback_data": f"cs|{gid}|t|{i}"})
+        owner = None
+        for uid_s, t in taken.items():
+            if t == team:
+                owner = uid_s
+                break
+        odd = fmt_odd(cfg, team)
+        if owner is not None:
+            label = f"🔒 {team} · {odd}"
+        else:
+            label = f"{badge(team)} {team} · {odd}"
+        pair.append({"text": label, "callback_data": f"cs|{gid}|t|{i}"})
         if len(pair) == 2:
             rows.append(pair)
             pair = []
     if pair:
         rows.append(pair)
+    rows.append([{"text": "🙋 Quero jogar", "callback_data": f"cs|{gid}|join"},
+                 {"text": "❌ Tirar meu time", "callback_data": f"cs|{gid}|x"}])
+    rows.append([{"text": "▶ Começar agora (admin)", "callback_data": f"cs|{gid}|go"}])
     return {"inline_keyboard": rows}
 
 
-def _fut_text(state: dict[str, Any], phase: str, secs: int | None = None) -> str:
+def _fut_text(state: dict[str, Any], phase: str, secs: int | None = None, cfg: dict[str, Any] | None = None) -> str:
     head = _fut_head(state)
     if phase == "pick":
-        return _fut_pick_text(state, secs)
+        return _fut_pick_text(state, secs, cfg)
     if phase == "bet":
         bets = state.get("bets") or {}
         lines = [head, "", _fut_scoreboard(state, 0), "",
                  "📝 <b>Palpites abertos!</b>",
                  "Escolha o resultado (🏠 Casa · 🤝 Empate · ✈️ Fora) e, se quiser, os gols.",
                  "",
+                 f"📊 <b>Odds:</b> {escape(state['home'])} {fmt_odd(cfg, state['home'])} · {escape(state['away'])} {fmt_odd(cfg, state['away'])}",
                  f"🪙 Cada palpite vale <b>{fmt(state['aposta'])} fichas</b> (empate certo vale o dobro).",
                  "Partida simulada · fichas só do jogo.",
                  "",
-                 f"👥 Já palpitaram: <b>{len(bets)}</b> · ⏳ fecha em <b>{secs or 30}s</b>"]
-        if state.get("modo") == "camp":
-            lines += _camp_table_lines(state)
+                 f"👥 Já palpitaram: <b>{len(bets)}</b> · ⏳ fecha em <b>{secs if secs is not None else 30}s</b>"]
         return "\n".join(lines)
     lines = [head, "", "📊 <b>Placar</b>", _fut_scoreboard(state),
              f"⏱️ {state['minute']}'" + ("  · 🏁 fim de jogo" if phase == "done" or state["minute"] >= 90 else "")]
     evs = _fut_events_lines(state, int(state["minute"]))
-    lines += ["", "📣 <b>Eventos</b>"] + (evs if evs else ["Nenhum lance ainda."])
+    lines += ["", "📣 <b>Lances</b>"] + (evs if evs else ["`Nenhum lance ainda.`"])
     if phase == "live" and state.get("mesas"):
         lines += ["", "🪑 " + " · ".join(f"Mesa {i + 1}: {len(m)} jogador(es)" for i, m in enumerate(state["mesas"]))]
-    if state.get("modo") == "camp":
-        lines += _camp_table_lines(state)
     return "\n".join(lines)
 
 
@@ -741,7 +913,10 @@ def _pick_txt(key: str) -> str:
     return {"1": "Casa", "X": "Empate", "2": "Fora", "over": "Mais de 2,5", "under": "Menos de 2,5"}[key]
 
 
-def _fut_result(ctx, g, state: dict[str, Any]) -> None:
+def _fut_result(ctx, g, state: dict[str, Any]) -> str:
+    """Acerta fichas/pontos da partida e devolve o texto final — a mensagem ao vivo é
+    EDITADA com ele (nada de mensagem nova por rodada). A tabela vai na mensagem
+    própria (_update_table_message) e o campeão no resumo final (_fut_champion)."""
     conn = ctx.conn
     chat_id, gid = int(g["chat_id"]), int(g["id"])
     v = pj.values(store.group_config(conn, chat_id))
@@ -749,18 +924,19 @@ def _fut_result(ctx, g, state: dict[str, Any]) -> None:
     h, a = fut_score(state, 90)
     rod = f" · Rodada {state['rodada']}/{state['total']}" if state.get("total", 1) > 1 else ""
     lines = [f"🏁 <b>Fim de jogo</b>{rod}", "",
-             "📊 <b>Placar final</b>", _fut_scoreboard(state, 90), "",
-             "📋 <b>Resultado dos palpites</b>",
-             f"🏆 Vencedor: <b>{_pick_txt(out[0])}</b>" + ("" if out[0] == "X" else
-                                                         f" ({escape(state['home'] if out[0] == '1' else state['away'])})"),
-             f"⚽ Gols na partida: <b>{h + a}</b> → <b>{_pick_txt(out[1])}</b>"]
-    evs = [e for e in _fut_events_lines(state, 90) if "⚽ Gol" in e]
+             "📊 <b>Placar final</b>", _fut_scoreboard(state, 90), ""]
+    evs = [e for e in _fut_events_lines(state, 90) if e.startswith("`⚽")]
     if evs:
-        lines += ["", "⚽ <b>Gols</b>"] + evs
+        lines += ["📣 <b>Gols</b>"] + evs + [""]
+    lines += ["📋 <b>Palpites</b>",
+              f"🏆 Vencedor: <b>{_pick_txt(out[0])}</b>" + ("" if out[0] == "X" else
+                                                         f" ({escape(state['home'] if out[0] == '1' else state['away'])})"),
+              f"⚽ Gols na partida: <b>{h + a}</b> → <b>{_pick_txt(out[1])}</b>"]
     if not state["bets"]:
         lines += ["", "Ninguém palpitou nesta partida."]
     for i, mesa in enumerate(state.get("mesas") or []):
-        lines += ["", f"🪑 <b>Mesa {i + 1}</b>"]
+        if len(state.get("mesas") or []) > 1:
+            lines += ["", f"🪑 <b>Mesa {i + 1}</b>"]
         for uid in mesa:
             bet = state["bets"][str(uid)]
             delta, hits = fut_delta(bet, out, int(state["aposta"]))
@@ -778,8 +954,7 @@ def _fut_result(ctx, g, state: dict[str, Any]) -> None:
             else:
                 verdict = f"errou <b>{' e '.join(wrong)}</b>" if wrong else "sem palpite"
             mark = "✅" if hits else "❌"
-            lines += ["", f"{mark} {_who(conn, uid, bet.get('name') or '')} — {verdict}",
-                      f"      🪙 {_fichas(delta)}{_pts(got)} · saldo <b>{fmt(novo)} 🪙</b>"]
+            lines.append(f"{mark} {_who(conn, uid, bet.get('name') or '')} — {verdict} · {_fichas(delta)}{_pts(got)} · saldo <b>{fmt(novo)} 🪙</b>")
             c = state["camp"].setdefault(str(uid), {"name": bet.get("name") or "?", "hits": 0, "delta": 0})
             c["hits"] += hits
             c["delta"] += delta
@@ -795,6 +970,7 @@ def _fut_result(ctx, g, state: dict[str, Any]) -> None:
             draw = h == a
             c = state["camp"].setdefault(str(uid_s), {"name": store.display_name(conn, int(uid_s)) or "?",
                                                       "hits": 0, "delta": 0})
+            c["team"] = team
             for k in ("pts", "v", "e", "d"):
                 c.setdefault(k, 0)
             if won:
@@ -805,12 +981,12 @@ def _fut_result(ctx, g, state: dict[str, Any]) -> None:
                 c["e"] += 1
             else:
                 c["d"] += 1
-        lines += _camp_table_lines(state)
     conn.commit()
-    ctx.tg.send_message(chat_id, "\n".join(lines))
+    return "\n".join(lines)
 
 
 def _fut_champion(ctx, g, state: dict[str, Any]) -> None:
+    """Resumo final do campeonato: campeão em destaque + classificação completa + pontos de ranking."""
     conn = ctx.conn
     camp = state.get("camp") or {}
     if not camp:
@@ -819,18 +995,26 @@ def _fut_champion(ctx, g, state: dict[str, Any]) -> None:
     # Classificação por pontos corridos (vitória 3, empate 1); desempate por acertos e fichas.
     rank = sorted(camp.items(), key=lambda kv: (-kv[1].get("pts", 0), -kv[1]["hits"], -kv[1]["delta"]))
     medals = {1: "🥇", 2: "🥈", 3: "🥉"}
-    lines = ["🏆 <b>Classificação do campeonato</b>", ""]
-    for i, (uid, c) in enumerate(rank[:15], 1):
-        pts = int(c.get("pts", 0))
-        rec = f" ({c.get('v', 0)}V {c.get('e', 0)}E {c.get('d', 0)}D)" if (c.get("v", 0) or c.get("e", 0) or c.get("d", 0)) else ""
-        lines.append(f"{medals.get(i, f'{i}.')} {escape(c['name'])} — <b>{pts} pt{'s' if pts != 1 else ''}</b>{rec} · {c['hits']} acerto(s) · 🪙 {fmt_delta(c['delta'])}")
+    times = state.get("camp_times") or {}
     best_uid, best = rank[0]
+    lines = ["🏆 <b>Fim de campeonato!</b>", ""]
     if int(best.get("pts", 0)) > 0 and len(camp) >= 2:
         v = pj.values(store.group_config(conn, int(g["chat_id"])))
         got = _award(conn, g, int(best_uid), "futebol_campeao", f"c{g['id']}", v["futebol_campeao"])
-        lines += ["", f"🥇 Campeão: <b>{escape(best['name'])}</b>{pj.plus(got)}"]
+        best_team = times.get(str(best_uid)) or best.get("team") or ""
+        team_txt = f" ({escape(best_team)})" if best_team else ""
+        lines += [f"🥇 <b>Campeão: {escape(best['name'])}{team_txt}</b>",
+                  f"   {int(best.get('pts', 0))} pts · {best.get('v', 0)}V {best.get('e', 0)}E {best.get('d', 0)}D · "
+                  f"{best['hits']} acerto(s){pj.plus(got)}", ""]
     elif len(camp) < 2:
-        lines += ["", "Para o campeão ganhar pontos é preciso pelo menos 2 jogadores."]
+        lines += ["Para o campeão ganhar pontos é preciso pelo menos 2 jogadores.", ""]
+    lines += ["📋 <b>Classificação do campeonato</b>"]
+    for i, (uid, c) in enumerate(rank[:15], 1):
+        pts = int(c.get("pts", 0))
+        team = times.get(str(uid)) or c.get("team") or ""
+        team_txt = f" ({escape(team)})" if team else ""
+        lines.append(f"{medals.get(i, f'{i}.')} {escape(c['name'])}{team_txt} — <b>{pts} pt{'s' if pts != 1 else ''}</b> · "
+                     f"{c.get('v', 0)}V {c.get('e', 0)}E {c.get('d', 0)}D · {c['hits']} acerto(s) · 🪙 {fmt_delta(c['delta'])}")
     ctx.tg.send_message(int(g["chat_id"]), "\n".join(lines))
 
 
@@ -839,18 +1023,26 @@ def _fut_advance(ctx, g, state: dict[str, Any]) -> None:
     gid, chat_id, phase, now = int(g["id"]), int(g["chat_id"]), g["phase"], _now()
     cfg = store.group_config(conn, chat_id)
     if phase == "pick":
-        # Fim da escolha de times: sorteia o confronto da rodada 1 com os times escolhidos
-        # e abre os palpites. Quem não escolheu joga com time sorteado (_camp_match).
+        # Fim da escolha de times: quem entrou mas não escolheu ganha um time livre sorteado;
+        # sorteia o confronto da rodada 1 com os times escolhidos e abre os palpites.
+        camp_times = dict(state.get("camp_times") or {})
+        teams = LIGAS[state["liga"]][1]
+        for uid_s in (state.get("pick_joined") or []):
+            if str(uid_s) not in camp_times:
+                livres = [t for t in teams if t not in camp_times.values()]
+                camp_times[str(uid_s)] = random.choice(livres) if livres else random.choice(teams)
         nxt = _fut_new(state["liga"], "camp", 1, state.get("camp"), rounds=int(state.get("total", 12)),
-                       camp_times=state.get("camp_times") or {})
+                       camp_times=camp_times)
         nxt["aposta"] = state["aposta"]
         nxt["temps"] = state.get("temps") or []
+        nxt["pick_joined"] = state.get("pick_joined") or []
+        nxt["table_mid"] = state.get("table_mid")
         try:
             if g["message_id"]:
                 tg.delete_message(chat_id, int(g["message_id"]))  # some a tela de escolha de time
         except Exception:  # noqa: BLE001
             pass
-        resp = tg.send_message(chat_id, _fut_text(nxt, "bet", _bet_seconds(cfg, nxt)), reply_markup=_fut_kb(gid))
+        resp = tg.send_message(chat_id, _fut_text(nxt, "bet", _bet_seconds(cfg, nxt), cfg), reply_markup=_fut_kb(gid))
         mid = _mid(resp)
         if mid:
             conn.execute("UPDATE cassino_games SET message_id=? WHERE id=?", (int(mid), gid))
@@ -888,8 +1080,17 @@ def _fut_advance(ctx, g, state: dict[str, Any]) -> None:
         _edit(ctx, gid, force=True)
         return
     if phase == "final":
-        _fut_result(ctx, g, state)
-        _cleanup(ctx, chat_id, state, g["message_id"])          # fica só o resultado da partida
+        # O resultado EDITA a mensagem ao vivo (nada de mensagem nova por rodada) e a
+        # tabela vai na mensagem própria, editada a cada rodada.
+        final_text = _fut_result(ctx, g, state)
+        resp = tg.edit_message_text(chat_id, int(g["message_id"]), final_text, reply_markup={"inline_keyboard": []})
+        if not (resp or {}).get("ok", True) and "not modified" not in str((resp or {}).get("description") or ""):
+            resp2 = tg.send_message(chat_id, final_text)
+            mid2 = _mid(resp2)
+            if mid2:
+                conn.execute("UPDATE cassino_games SET message_id=? WHERE id=?", (int(mid2), gid))
+        _update_table_message(ctx, g, state)
+        _cleanup(ctx, chat_id, state)                       # só os temporários; o resultado fica
         if int(state["rodada"]) < int(state.get("total", 1)):
             _save(conn, gid, state, phase="pause", ends=now + _pause_seconds(state, cfg))
         else:
@@ -902,7 +1103,9 @@ def _fut_advance(ctx, g, state: dict[str, Any]) -> None:
                        rounds=int(state.get("total", 1)), camp_times=state.get("camp_times") or {})
         nxt["aposta"] = state["aposta"]
         nxt["temps"] = state.get("temps") or []
-        resp = tg.send_message(chat_id, _fut_text(nxt, "bet", _bet_seconds(cfg, nxt)), reply_markup=_fut_kb(gid))
+        nxt["pick_joined"] = state.get("pick_joined") or []
+        nxt["table_mid"] = state.get("table_mid")
+        resp = tg.send_message(chat_id, _fut_text(nxt, "bet", _bet_seconds(cfg, nxt), cfg), reply_markup=_fut_kb(gid))
         mid = _mid(resp)
         if mid:
             conn.execute("UPDATE cassino_games SET message_id=? WHERE id=?", (int(mid), gid))
@@ -1226,14 +1429,14 @@ def _bacbo_advance(ctx, g, state: dict[str, Any]) -> None:
 # Render, edição em lote e tick
 # ---------------------------------------------------------------------------
 
-def render(g, state: dict[str, Any], phase: str) -> tuple[str, dict[str, Any]]:
+def render(g, state: dict[str, Any], phase: str, cfg: dict[str, Any] | None = None) -> tuple[str, dict[str, Any]]:
     kind, gid = g["kind"], int(g["id"])
     secs = max(0, int(round(float(g["phase_ends"]) - _now())))
     empty = {"inline_keyboard": []}
     if kind == "futebol":
         if phase == "pick":
-            return _fut_text(state, phase, secs), _fut_pick_kb(gid, state)
-        return _fut_text(state, phase, secs), (_fut_kb(gid) if phase == "bet" else empty)
+            return _fut_text(state, phase, secs, cfg), _fut_pick_kb(gid, state, cfg)
+        return _fut_text(state, phase, secs, cfg), (_fut_kb(gid) if phase == "bet" else empty)
     if kind == "blackjack":
         if phase == "join":
             return _bj_text(state, "join", secs), {"inline_keyboard": [[{"text": "🙋 Entrar", "callback_data": f"cs|{gid}|j"}]]}
@@ -1254,7 +1457,8 @@ def _edit(ctx, gid: int, *, force: bool = False, phase_override: str | None = No
     if not force and int(g["rev"]) <= int(g["shown_rev"]):
         return
     state = _state(g)
-    text, kb = render(g, state, phase_override or g["phase"])
+    text, kb = render(g, state, phase_override or g["phase"],
+                      store.group_config(conn, int(g["chat_id"])) if g["kind"] == "futebol" else None)
     resp = ctx.tg.edit_message_text(int(g["chat_id"]), int(g["message_id"]), text, reply_markup=kb)
     ok = bool((resp or {}).get("ok", True))
     if ok or "not modified" in str((resp or {}).get("description") or ""):
@@ -1300,6 +1504,27 @@ def tick(ctx) -> None:
 # Botões dos jogadores: cs|<id>|<ação>|<arg>
 # ---------------------------------------------------------------------------
 
+def _pick_all_chosen(state: dict[str, Any]) -> bool:
+    """Todos os que entraram no campeonato já escolheram time (e são pelo menos 2)?
+    Se sim, a fase de escolha pode terminar antes do minuto cheio."""
+    joined = [str(u) for u in (state.get("pick_joined") or [])]
+    if len(joined) < 2:
+        return False
+    picked = state.get("camp_times") or {}
+    return all(u in picked for u in joined)
+
+
+def _is_camp_admin(ctx, chat_id: int, uid: int) -> bool:
+    """Admin do grupo (ou dono do bot) — só ele dá o start no campeonato."""
+    if uid == ctx.owner_id:
+        return True
+    try:
+        import bot as _bot  # noqa: PLC0415 (evita import circular no topo)
+        return bool(_bot.is_admin(ctx, chat_id, uid))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def on_callback(ctx, cq: dict[str, Any]) -> None:
     tg, conn = ctx.tg, ctx.conn
     cid = str(cq.get("id") or "")
@@ -1329,18 +1554,55 @@ def on_callback(ctx, cq: dict[str, Any]) -> None:
         if kind == "futebol" and phase == "pick" and act == "t" and arg.isdigit():
             teams = LIGAS[state["liga"]][1]
             idx = int(arg)
-            if 0 <= idx < len(teams):
-                team = teams[idx]
-                state.setdefault("camp_times", {})[str(uid)] = team
-                camp = state.setdefault("camp", {})
-                entry = camp.setdefault(str(uid), {"name": name, "hits": 0, "delta": 0})
-                entry["name"] = name
-                for k in ("pts", "v", "e", "d"):
-                    entry.setdefault(k, 0)
-                _save(conn, gid, state)
-                note = f"Você vai com {team}! 🏆"
-            else:
+            if not 0 <= idx < len(teams):
                 note = None
+            else:
+                team = teams[idx]
+                taken = state.get("camp_times") or {}
+                owner = next((u for u, t in taken.items() if t == team), None)
+                if owner is not None and owner != str(uid):
+                    note = f"🔒 {team} já foi escolhido por outro jogador. Escolha outro time."
+                else:
+                    state.setdefault("camp_times", {})[str(uid)] = team
+                    joined = state.setdefault("pick_joined", [])
+                    if str(uid) not in [str(u) for u in joined]:
+                        joined.append(str(uid))
+                    camp = state.setdefault("camp", {})
+                    entry = camp.setdefault(str(uid), {"name": name, "hits": 0, "delta": 0})
+                    entry["name"] = name
+                    entry["team"] = team
+                    for k in ("pts", "v", "e", "d"):
+                        entry.setdefault(k, 0)
+                    _save(conn, gid, state, ends=_now() if _pick_all_chosen(state) else None)
+                    note = f"Você vai com {team}! 🏆"
+        elif kind == "futebol" and phase == "pick" and act == "join":
+            joined = state.setdefault("pick_joined", [])
+            if str(uid) not in [str(u) for u in joined]:
+                joined.append(str(uid))
+            camp = state.setdefault("camp", {})
+            entry = camp.setdefault(str(uid), {"name": name, "hits": 0, "delta": 0})
+            entry["name"] = name
+            for k in ("pts", "v", "e", "d"):
+                entry.setdefault(k, 0)
+            _save(conn, gid, state)
+            note = "Você entrou no campeonato! Agora escolha seu time 👆"
+        elif kind == "futebol" and phase == "pick" and act == "x":
+            taken = state.get("camp_times") or {}
+            if str(uid) in taken:
+                team = taken.pop(str(uid))
+                camp = state.get("camp") or {}
+                if str(uid) in camp:
+                    camp[str(uid)]["team"] = ""
+                _save(conn, gid, state)
+                note = f"Você soltou o {team} — escolha outro time 👆"
+            else:
+                note = "Você ainda não escolheu time."
+        elif kind == "futebol" and phase == "pick" and act == "go":
+            if not _is_camp_admin(ctx, chat_id, uid):
+                note = "Só o admin do grupo pode começar o campeonato."
+            else:
+                _save(conn, gid, state, ends=_now())
+                note = "Começando agora! ▶"
         elif kind == "futebol" and phase == "bet" and act in {"r", "g"}:
             valid = FUT_1X2 if act == "r" else FUT_GOLS
             if arg not in valid:

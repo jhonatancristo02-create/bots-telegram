@@ -182,5 +182,74 @@ class TestMenuEMencao(PBase):
             self.assertNotIn(f"@{bot.BOT_USERNAME}", t)
 
 
+class TestPermissoes(TestPainelGrupo):
+    """v2 (08/12/2026): 🔐 Permissão para uso de jogo — por usuário e por jogo."""
+
+    def _grant(self, uid, game):
+        cfg = store.group_config(self.conn, GROUP_B)
+        store.definir_permissao(cfg, uid, game, True)
+        store.set_group_config(self.conn, GROUP_B, cfg)
+
+    def test_perm_section_lists_users_and_toggles(self):
+        self.feed(msg(GROUP_B, ALICE, "oi", mid=60))  # registra a Alice no grupo
+        self.press(CAIO, "gp|s|perm")
+        last = self.last_edit()
+        self.assertIn("Permissão para uso de jogo", last["params"]["text"])
+        self.assertIn(f"gp|perm|u|{ALICE['id']}", [b.get("callback_data") for b in buttons(last)])
+        self.press(CAIO, f"gp|perm|u|{ALICE['id']}")
+        last = self.last_edit()
+        self.assertIn("Permissão — Alice", last["params"]["text"])
+        self.assertIn(f"gp|perm|t|{ALICE['id']}|termo", [b.get("callback_data") for b in buttons(last)])
+        self.press(CAIO, f"gp|perm|t|{ALICE['id']}|termo")
+        self.assertIn("liberado", self.alerts()[-1]["text"])
+        self.assertIn("termo", store.jogos_permitidos(store.group_config(self.conn, GROUP_B), ALICE["id"]))
+        self.press(CAIO, f"gp|perm|t|{ALICE['id']}|termo")
+        self.assertIn("bloqueado", self.alerts()[-1]["text"])
+        self.assertNotIn("termo", store.jogos_permitidos(store.group_config(self.conn, GROUP_B), ALICE["id"]))
+
+    def test_perm_type_username_opens_user_games(self):
+        self.feed(msg(GROUP_B, ALICE, "oi", mid=60))
+        self.press(CAIO, "gp|s|perm")
+        self.press(CAIO, "gp|perm|type")
+        self.assertIn("@username", self.last_edit()["params"]["text"])
+        self.assertTrue(store.get_gmeta(self.conn, GROUP_B, pg.PERM_INPUT_KEY))
+        self.tg.clear()
+        self.feed(msg(GROUP_B, CAIO, "@alice", mid=61))
+        eds = [a for a in self.tg.actions if a["method"] == "editMessageText"]
+        self.assertTrue(any("Permissão — Alice" in a["params"]["text"] for a in eds))
+        self.assertNotIn("@alice", self.tg.texts_to(GROUP_B))  # consumida, não virou texto comum
+        self.assertFalse(store.get_gmeta(self.conn, GROUP_B, pg.PERM_INPUT_KEY))
+
+    def test_perm_type_unknown_username_warns(self):
+        self.press(CAIO, "gp|s|perm")
+        self.press(CAIO, "gp|perm|type")
+        self.tg.clear()
+        self.feed(msg(GROUP_B, CAIO, "@ninguem", mid=61))
+        eds = [a for a in self.tg.actions if a["method"] == "editMessageText"]
+        self.assertTrue(any("Não encontrei" in a["params"]["text"] for a in eds))
+
+    def test_permitted_user_opens_limited_panel_without_perm_section(self):
+        self._grant(ALICE["id"], "termo")
+        self.feed(msg(GROUP_B, ALICE, "/painel", mid=52))
+        sent = [a for a in self.tg.actions if a["method"] == "sendMessage"]
+        self.assertEqual(len(sent), 1)
+        self.assertIn("Painel de jogos", sent[0]["params"]["text"])
+        data = [b.get("callback_data") for b in buttons(sent[0])]
+        self.assertIn("gp|g|termo", data)
+        self.assertNotIn("gp|s|perm", data)  # seção de permissão é só do admin
+
+    def test_store_permission_helpers(self):
+        cfg = {}
+        self.assertEqual(store.jogos_permitidos(cfg, ALICE["id"]), [])
+        self.assertFalse(store.tem_permissao(cfg, ALICE["id"], "termo"))
+        store.definir_permissao(cfg, ALICE["id"], "termo", True)
+        store.definir_permissao(cfg, ALICE["id"], "quiz", True)
+        self.assertTrue(store.tem_permissao(cfg, ALICE["id"], "termo"))
+        self.assertCountEqual(store.jogos_permitidos(cfg, ALICE["id"]), ["termo", "quiz"])
+        store.definir_permissao(cfg, ALICE["id"], "termo", False)
+        self.assertFalse(store.tem_permissao(cfg, ALICE["id"], "termo"))
+        self.assertEqual(store.jogos_permitidos(cfg, ALICE["id"]), ["quiz"])
+
+
 if __name__ == "__main__":
     unittest.main()

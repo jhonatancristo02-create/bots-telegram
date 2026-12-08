@@ -176,6 +176,12 @@ class TestFutebol(CBase):
         self.press(CAIO, "gp|fut|l|premier")
         self.assertIn(f"gp|fut|go|premier|{modo}", datas(self.tg.sent("editMessageText")[-1]))
         self.press(CAIO, f"gp|fut|go|premier|{modo}")
+        if modo == "camp":
+            # v2: campeonato passa pela tela de confirmação; só o admin dá o start.
+            self.assertIn("gp|fut|start|premier|camp", datas(self.tg.sent("editMessageText")[-1]))
+            btns = [b["text"] for r in kb_of(self.tg.sent("editMessageText")[-1]).get("inline_keyboard", []) for b in r]
+            self.assertIn("▶ Iniciar campeonato", btns)
+            self.press(CAIO, "gp|fut|start|premier|camp")
         g = self.g()
         self.assertIsNotNone(g)
         return int(g["id"])
@@ -194,10 +200,11 @@ class TestFutebol(CBase):
         self.run_until_done(gid)
         edits = [p["text"] for p in self.tg.sent("editMessageText")]
         self.assertTrue(any("⏱️ 45'" in t for t in edits))                                 # partida ao vivo editada
-        results = [t for t in self.tg.texts_to(GROUP_B) if t.startswith("🏁 <b>Fim de jogo")]
-        self.assertEqual(len(results), 1)                                                  # uma mensagem de resultado
+        # v2: o resultado EDITA a mensagem ao vivo (nada de mensagem nova por rodada).
+        results = [t for t in edits if t.startswith("🏁 <b>Fim de jogo")]
+        self.assertEqual(len(results), 1)                                                  # um resultado, editado
         r = results[0]
-        self.assertIn("Mesa 1", r)
+        self.assertNotIn("Mesa 1", r)                      # mesa única: sem cabeçalho de mesa
         self.assertRegex(r, r"✅ .*acertou <b>Casa</b>")
         self.assertRegex(r, r"ganhou <b>\+100 🪙</b>.*saldo <b>1\.100 🪙</b>")
         self.assertRegex(r, r"❌ .*errou <b>Empate e Mais de 2,5</b>")
@@ -660,8 +667,9 @@ class TestLimpezaEVisual(CBase):
             self.clock.t = float(row["phase_ends"]) + 0.1
             cassino.tick(self.ctx)
         live = [p["text"] for p in self.tg.sent("editMessageText")]
-        self.assertTrue(any("⚽ Gol · 🇧🇷 Brasil — Vini Jr." in t for t in live))
-        self.assertTrue(any("🟨 Cartão amarelo · 🇯🇵 Japão" in t for t in live))
+        # v2: cada lance vai entre backticks (monospace no Telegram).
+        self.assertTrue(any("`⚽ 12' Vini Jr. marca para o Brasil!`" in t for t in live))
+        self.assertTrue(any("`🟨 Cartão amarelo 30' · Japão`" in t for t in live))
         self.assertTrue(any("🇧🇷 <b>Brasil</b>" in t and "<b>Japão</b> 🇯🇵" in t for t in live))
 
     def test_futebol_result_is_clear_and_board_removed(self):
@@ -672,11 +680,12 @@ class TestLimpezaEVisual(CBase):
         self.press(ALICE, f"cs|{gid}|r|2")
         self.tg.clear()
         self.run_until_done(gid)
-        res = [t for t in self.tg.texts_to(GROUP_B) if t.startswith("🏁 <b>Fim de jogo")][0]
-        self.assertIn("📋 <b>Resultado dos palpites</b>", res)
+        # v2: o resultado EDITA a mensagem ao vivo — a mensagem fica (editada), não é apagada.
+        res = [p["text"] for p in self.tg.sent("editMessageText") if p["text"].startswith("🏁 <b>Fim de jogo")][0]
+        self.assertIn("📋 <b>Palpites</b>", res)
         self.assertRegex(res, r"✅ .* — acertou <b>Fora</b>")
         self.assertIn("ganhou <b>+100 🪙</b>", res)
-        self.assertIn(board, deleted(self.tg))
+        self.assertNotIn(board, deleted(self.tg))
 
     def test_dinamica_start_edits_panel_no_new_message(self):
         self.press(CAIO, "gp|s|din", mid=900)
@@ -696,12 +705,16 @@ class TestCampConfig(unittest.TestCase):
             self.assertEqual(cassino.camp_rounds({"fut_camp_rounds": v}), v)
         self.assertEqual(cassino.camp_rounds({"fut_camp_rounds": 7}), 12)  # fora dos presets: padrão
 
-    def test_twelve_rounds_fit_in_five_minutes(self):
-        # 12 rodadas × (8 s janela + 6 passos × 2 s + 2 s pausa) + 15 s de escolha de time.
-        per_round = cassino.CAMP_BET_SECONDS + 6 * cassino.CAMP_LIVE_STEP + cassino.CAMP_PAUSE
-        total = cassino.CAMP_PICK_SECONDS + 12 * per_round
-        self.assertLessEqual(total, 300)
-        self.assertGreater(total, 240)  # ~4,5 min: nem corrido demais, nem os 12 min de antes
+    def test_twelve_rounds_budget_lento_e_normal(self):
+        # v2 (ritmo lento, padrão): 12 rodadas × (20 s janela + 6 passos × 6 s + 4 s pausa)
+        # + 60 s de escolha de time = 780 s (~13 min). Ritmo normal (v1): 279 s (~4,5 min).
+        per_round, total, pick = cassino.camp_budget({}, 12)
+        self.assertEqual((per_round, total, pick), (60.0, 780.0, 60))
+        per_round_n, total_n, pick_n = cassino.camp_budget({"fut_camp_ritmo": "normal"}, 12)
+        self.assertEqual((per_round_n, total_n, pick_n), (22.0, 279.0, 15))
+        self.assertEqual(cassino.camp_ritmo({}), "lento")          # lento é o padrão
+        self.assertEqual(cassino.camp_ritmo({"fut_camp_ritmo": "normal"}), "normal")
+        self.assertIn("13 min", cassino.camp_budget_text({}, 12))
 
 
 class TestChampionshipPick(CBase):
@@ -711,6 +724,10 @@ class TestChampionshipPick(CBase):
         self.press(CAIO, "gp|fut|l|premier")
         self.assertIn(f"gp|fut|go|premier|{modo}", datas(self.tg.sent("editMessageText")[-1]))
         self.press(CAIO, f"gp|fut|go|premier|{modo}")
+        if modo == "camp":
+            # v2: campeonato passa pela tela de confirmação; só o admin dá o start.
+            self.assertIn("gp|fut|start|premier|camp", datas(self.tg.sent("editMessageText")[-1]))
+            self.press(CAIO, "gp|fut|start|premier|camp")
         g = self.g()
         self.assertIsNotNone(g)
         return int(g["id"])
@@ -781,6 +798,132 @@ class TestChampionshipPick(CBase):
         gid = self.start_fut("unica")
         self.assertEqual(cassino._row(self.conn, gid)["phase"], "bet")
         self.assertEqual(self.st()["total"], 1)
+
+
+class TestChampionshipV2(TestChampionshipPick):
+    """v2 (08/12/2026): ritmo lento, start só pelo admin, escolha exclusiva/removível,
+    odds por time, elencos 2026/27 e as 3 mensagens (ao vivo, tabela, final)."""
+
+    def test_exclusive_pick_and_remove(self):
+        gid = self._start_camp()
+        self.press(ALICE, f"cs|{gid}|t|3")  # Manchester City
+        self.assertIn("Manchester City", self.alerts()[-1])
+        self.press(BRUNO, f"cs|{gid}|t|3")  # já escolhido por outra pessoa
+        self.assertIn("🔒 Manchester City já foi escolhido", self.alerts()[-1])
+        self.assertNotIn(str(BRUNO["id"]), self.st()["camp_times"])
+        _, kb = cassino.render(cassino._row(self.conn, gid), self.st(), "pick")
+        btns = [b for r in kb["inline_keyboard"] for b in r]
+        self.assertTrue(any(b["text"].startswith("🔒 Manchester City") for b in btns))
+        self.press(BRUNO, f"cs|{gid}|t|7")  # Aston Villa
+        self.press(ALICE, f"cs|{gid}|x")    # tira o time
+        self.assertNotIn(str(ALICE["id"]), self.st()["camp_times"])
+        self.assertIn("soltou", self.alerts()[-1])
+        self.press(BRUNO, f"cs|{gid}|t|3")  # time livre de novo: Bruno troca para o City
+        self.assertEqual(self.st()["camp_times"][str(BRUNO["id"])], "Manchester City")
+
+    def test_pick_ends_early_when_all_chosen(self):
+        gid = self._start_camp()
+        row = cassino._row(self.conn, gid)
+        self.assertGreater(float(row["phase_ends"]) - self.clock.t, 30)  # ~60 s de pick
+        self.press(ALICE, f"cs|{gid}|t|3")
+        self.press(BRUNO, f"cs|{gid}|t|7")
+        row = cassino._row(self.conn, gid)
+        self.assertLessEqual(float(row["phase_ends"]), self.clock.t)  # terminou antes do minuto
+        cassino.tick(self.ctx)
+        self.assertEqual(cassino._row(self.conn, gid)["phase"], "bet")
+
+    def test_admin_go_starts_early_and_non_admin_cannot(self):
+        gid = self._start_camp()
+        self.press(ALICE, f"cs|{gid}|t|3")
+        self.press(ALICE, f"cs|{gid}|go")  # não é admin
+        self.assertIn("Só o admin", self.alerts()[-1])
+        self.assertEqual(cassino._row(self.conn, gid)["phase"], "pick")
+        self.press(CAIO, f"cs|{gid}|go")
+        self.assertIn("Começando agora", self.alerts()[-1])
+        cassino.tick(self.ctx)
+        self.assertEqual(cassino._row(self.conn, gid)["phase"], "bet")
+
+    def test_camp_confirm_only_admin_starts(self):
+        # ALICE com permissão de futebol vê a confirmação, mas não consegue dar o start.
+        cfg = store.group_config(self.conn, GROUP_B)
+        store.definir_permissao(cfg, ALICE["id"], "futebol", True)
+        store.set_group_config(self.conn, GROUP_B, cfg)
+        self.press(ALICE, "gp|s|futebol")
+        self.press(ALICE, "gp|fut|l|premier")
+        self.press(ALICE, "gp|fut|go|premier|camp")
+        self.assertIn("gp|fut|start|premier|camp", datas(self.tg.sent("editMessageText")[-1]))
+        self.assertIsNone(self.g())
+        self.press(ALICE, "gp|fut|start|premier|camp")
+        self.assertIn("Só o admin", self.alerts()[-1])
+        self.assertIsNone(self.g())
+        self.press(CAIO, "gp|fut|start|premier|camp")
+        self.assertIsNotNone(self.g())
+        self.assertEqual(cassino._row(self.conn, int(self.g()["id"]))["phase"], "pick")
+
+    def test_panel_start_denied_without_permission(self):
+        cfg = store.group_config(self.conn, GROUP_B)
+        store.definir_permissao(cfg, ALICE["id"], "termo", True)
+        store.set_group_config(self.conn, GROUP_B, cfg)
+        self.press(ALICE, "gp|g|futebol")
+        self.assertIn("não tem permissão", self.alerts()[-1])
+        self.assertIsNone(self.g())
+
+    def test_odds_in_pick_buttons_and_bet_text(self):
+        gid = self._start_camp()
+        _, kb = cassino.render(cassino._row(self.conn, gid), self.st(), "pick")
+        btns = [b for r in kb["inline_keyboard"] for b in r]
+        city = [b for b in btns if "Manchester City" in b["text"]][0]
+        self.assertRegex(city["text"], r"· 1\.70$")
+        self.assertEqual(cassino.odd_of({}, "Manchester City"), 1.70)
+        self.assertEqual(cassino.odd_of({}, "Aston Villa"), 3.40)
+        self.assertEqual(cassino.fmt_odd({}, "Manchester City"), "1.70")
+        with open(ROOT / "assets" / "times" / "odds.json") as f:
+            data = json.load(f)
+        self.assertEqual(len(data["times"]), 79)
+        for _nome, teams in cassino.LIGAS.values():
+            for team in teams:
+                self.assertIn(team, data["times"])
+        self.press(ALICE, f"cs|{gid}|t|3")
+        self.press(BRUNO, f"cs|{gid}|t|7")
+        cassino.tick(self.ctx)  # pick → bet
+        bet_text = self.tg.sent()[-1]["text"]
+        self.assertIn("Odds:</b> Manchester City 1.70 · Aston Villa 3.40", bet_text)
+
+    def test_scorers_updated_2026_27(self):
+        sc = cassino.SCORERS
+        self.assertIn("Haaland", sc["Manchester City"])
+        self.assertIn("Isak", sc["Liverpool"])
+        self.assertIn("Gyökeres", sc["Arsenal"])
+        self.assertIn("João Pedro", sc["Chelsea"])
+        self.assertIn("Pedro", sc["Flamengo"])
+        self.assertIn("Gabigol", sc["Santos"])
+        self.assertIn("Kaio Jorge", sc["Cruzeiro"])
+        self.assertNotIn("Estêvão", sc["Palmeiras"])   # foi para o Chelsea
+        self.assertNotIn("Son", sc["Tottenham"])       # saiu
+        self.assertNotIn("De Bruyne", sc["Manchester City"])
+
+    def test_table_message_single_and_edited(self):
+        gid = self._start_camp(rounds=5)
+        self.press(ALICE, f"cs|{gid}|t|3")
+        self.press(BRUNO, f"cs|{gid}|t|7")
+        self._run_round(gid, [[20, "a"]])  # rodada 1: tabela é ENVIADA uma vez
+        sends = [p for p in self.tg.sent() if "Tabela do campeonato" in p["text"]]
+        self.assertEqual(len(sends), 1)
+        mid1 = self.st()["table_mid"]
+        self.assertIsNotNone(mid1)
+        self._run_round(gid, [[20, "a"]])  # rodada 2: mesma mensagem é EDITADA, não reenviada
+        edits = [p for p in self.tg.sent("editMessageText") if "Tabela do campeonato" in p["text"]]
+        self.assertEqual(len(edits), 1)
+        self.assertEqual(self.st()["table_mid"], mid1)  # mesmo message_id: uma mensagem só
+        self.assertIn("🥇", edits[0]["text"])
+        self.assertIn("3 pts", edits[0]["text"])
+        for _ in range(3):
+            self._run_round(gid, [[20, "a"]])
+        self.assertEqual(cassino._row(self.conn, gid)["status"], "done")
+        finals = [p["text"] for p in self.tg.sent() if p["text"].startswith("🏆 <b>Fim de campeonato!")]
+        self.assertEqual(len(finals), 1)
+        self.assertIn("🥇 <b>Campeão:", finals[0])
+        self.assertIn("Classificação do campeonato", finals[0])
 
 
 class TestFigurinhas(unittest.TestCase):

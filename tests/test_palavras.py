@@ -172,13 +172,23 @@ class TestTermo(PBase):
     def test_only_admins_start_by_default(self):
         self.feed(msg(GROUP_B, ALICE, "/termo", mid=100))
         self.assertIsNone(self.game())
-        self.assertTrue(any("administra" in t for t in self.sent_texts()))
+        self.assertTrue(any("não tem permissão" in t for t in self.sent_texts()))
         self.set_cfg(palavras_quem="todos")
         self.tg.clear()
         palavras._temp_last.clear()
         self.ctx.cooldown.last.clear()
         self.feed(msg(GROUP_B, ALICE, "/termo", mid=101))
         self.assertIsNotNone(self.game())
+
+    def test_permitted_user_can_start_but_unpermitted_cannot(self):
+        # v2: usuário com permissão para o jogo pode ativar, mesmo sem ser admin.
+        cfg = store.group_config(self.conn, GROUP_B)
+        store.definir_permissao(cfg, ALICE["id"], "termo", True)
+        store.set_group_config(self.conn, GROUP_B, cfg)
+        self.feed(msg(GROUP_B, ALICE, "/termo", mid=100))
+        self.assertIsNotNone(self.game())
+        self.feed(msg(GROUP_B, BRUNO, "/termo", mid=101))
+        self.assertTrue(any("não tem permissão" in t for t in self.sent_texts()))
 
     def test_owner_can_start_even_if_not_admin_listed(self):
         self.feed(msg(GROUP_B, JHON, "/termo", mid=100))
