@@ -84,7 +84,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "dinamica": True,       # 🎁 Realizar dinâmica (prêmio informado e pago pelo admin; o bot nunca paga)
     "fut_liga": "brasileirao",  # liga padrão do futebol
     "fut_camp_rounds": 12,  # rodadas do campeonato de futebol: 5 | 8 | 12 | 20 (padrão 12)
-    "fut_camp_rapido": True,  # campeonato no ritmo rápido (janela curta + ao vivo acelerado, ~4-5 min p/ 12 rodadas)
+    "fut_camp_ritmo": "lento",  # ritmo do campeonato: "lento" (~1 min por rodada, ~11-13 min p/ 12) | "normal" (ritmo rápido da v1, ~4-5 min)
+    "fut_camp_rapido": True,  # legado v1: não usado mais; vale fut_camp_ritmo
+    "odds": {},  # override por instância das odds dos times: {time: 1.80} — tem prioridade sobre assets/times/odds.json
+    "permissoes": {},  # por usuário e por jogo: {user_id: [jogo, ...]} — quem pode ATIVAR cada jogo (admin/dono sempre pode)
     "figurinhas": {},  # override por instância: {time: file_id ou URL do sticker} — file_id é POR BOT (ver assets/times/figurinhas.json)
     "cassino_aposta": 100,  # fichas por palpite/mão
     "fichas_inicial": 1000, # saldo inicial (e recarga diária se acabar)
@@ -750,6 +753,51 @@ def set_group_config(conn: sqlite3.Connection, chat_id: int, cfg: dict[str, Any]
         "UPDATE groups SET config_json=?, updated_at=? WHERE chat_id=?",
         (json.dumps(cfg, ensure_ascii=False), now_iso(), chat_id),
     )
+
+
+# ---------------------------------------------------------------------------
+# Permissão por usuário e por jogo (v2, 08/12/2026)
+# ---------------------------------------------------------------------------
+# cfg["permissoes"] = {user_id: [jogo, ...]}. Admin/dono do grupo sempre pode
+# ativar qualquer jogo; a permissão só abre a ativação para quem NÃO é admin.
+
+def jogos_permitidos(cfg: dict[str, Any], uid: int) -> list[str]:
+    perm = cfg.get("permissoes") or {}
+    if not isinstance(perm, dict):
+        return []
+    jogos = perm.get(str(int(uid))) or perm.get(int(uid)) or []
+    return [str(j) for j in jogos] if isinstance(jogos, list) else []
+
+
+def tem_permissao(cfg: dict[str, Any], uid: int, jogo: str) -> bool:
+    return str(jogo) in jogos_permitidos(cfg, uid)
+
+
+def definir_permissao(cfg: dict[str, Any], uid: int, jogo: str, ligado: bool) -> dict[str, Any]:
+    """Liga/desliga a permissão de um usuário para um jogo. Devolve a cfg alterada."""
+    perm = cfg.get("permissoes")
+    if not isinstance(perm, dict):
+        perm = {}
+        cfg["permissoes"] = perm
+    key = str(int(uid))
+    jogos = [str(j) for j in (perm.get(key) or []) if isinstance(j, str)]
+    if ligado and str(jogo) not in jogos:
+        jogos.append(str(jogo))
+    elif not ligado and str(jogo) in jogos:
+        jogos.remove(str(jogo))
+    if jogos:
+        perm[key] = jogos
+    else:
+        perm.pop(key, None)
+    return cfg
+
+
+def usuario_por_username(conn: sqlite3.Connection, username: str) -> sqlite3.Row | None:
+    """Acha um usuário que o bot já viu, pelo @username (sem @, sem diferenciar maiúscula)."""
+    name = (username or "").strip().lstrip("@")
+    if not name:
+        return None
+    return conn.execute("SELECT * FROM users WHERE LOWER(username)=LOWER(?) LIMIT 1", (name,)).fetchone()
 
 
 # ---------------------------------------------------------------------------

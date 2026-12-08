@@ -550,8 +550,8 @@ def handle_command(ctx, chat_id: int, user: dict[str, Any], cmd: str, arg: str, 
             tg.send_message(chat_id, f"Esse tema não existe aqui. Veja os temas com <code>/{cmd} temas</code>.", reply_to=reply_to)
             return
     quem = cfg.get("palavras_quem") or "admins"
-    if quem != "todos" and not can_manage():
-        _temp(ctx, chat_id, uid, "🎲 Neste grupo, só quem administra começa uma rodada.", reply_to)
+    if quem != "todos" and not can_manage() and not store.tem_permissao(cfg, uid, kind):
+        _temp(ctx, chat_id, uid, "🔐 Você não tem permissão para ativar este jogo.", reply_to)
         return
     if not ctx.cooldown.ready(chat_id, uid):
         return  # mesmo anti-spam das brincadeiras: ignora calado
@@ -1025,7 +1025,7 @@ def painel_screen(conn, chat: int) -> tuple[str, dict[str, Any]]:
         f"🕒 Automático: <b>{'só manual' if n == 0 else f'{n}x por dia (10h às 22h), revezando os jogos ligados'}</b>",
         f"⏱️ Tempo da rodada: <b>{mins} min</b> (Quiz 30 s, Conta 60 s, Embaralhada e Forca até 5 min)",
         f"⏱️ Número, Digita, Dado, V ou F, Emoji e Par/ímpar: <b>{rapidos_seconds(cfg)} s</b> por rodada",
-        f"🏆 Campeonato de futebol: <b>{_cs.camp_rounds(cfg)} rodadas</b> — cada jogador escolhe o time antes da rodada 1 (vitória 3 pts, empate 1 pt; o campeonato inteiro leva ~4–5 min)",
+        f"🏆 Campeonato de futebol: <b>{_cs.camp_rounds(cfg)} rodadas</b> · ritmo <b>{'lento' if _cs.camp_ritmo(cfg) == 'lento' else 'normal'}</b> — cada jogador escolhe o time antes da rodada 1 (vitória 3 pts, empate 1 pt; o campeonato inteiro leva {_cs.camp_budget_text(cfg, _cs.camp_rounds(cfg))})",
         "🏷️ Temas: " + ", ".join(v['nome'] for k, v in themes().items() if k in en),
         f"🏅 Pontos: teto de <b>{pj.cap(cfg) or 'sem limite'}</b> por pessoa por dia (toque em Pontos para ajustar)",
     ]
@@ -1052,6 +1052,10 @@ def painel_screen(conn, chat: int) -> tuple[str, dict[str, Any]]:
         [{"text": ("• " if _cs.aposta(cfg) == v else "") + f"Palpite {v}", "callback_data": f"pn|pw|ca|{v}"} for v in _cs.APOSTA_PRESETS],
         [{"text": ("• " if _cs.janela(cfg) == v else "") + f"Janela {v}s", "callback_data": f"pn|pw|cj|{v}"} for v in _cs.JANELA_PRESETS],
         [{"text": ("• " if _cs.camp_rounds(cfg) == v else "") + f"🏆 {v} rodadas", "callback_data": f"pn|pw|cr|{v}"} for v in _cs.CAMP_ROUNDS_PRESETS],
+        [{"text": ("• " if _cs.camp_ritmo(cfg) == "lento" else "") + "🐢 Ritmo lento (~1 min/rodada)",
+          "callback_data": "pn|pw|crl|lento"},
+         {"text": ("• " if _cs.camp_ritmo(cfg) == "normal" else "") + "⚡ Ritmo normal (~22 s/rodada)",
+          "callback_data": "pn|pw|crl|normal"}],
     ]
     rows += [
         [{"text": f"👤 Quem começa: {QUEM[quem]}", "callback_data": "pn|pw|q"}, {"text": "🏅 Pontos", "callback_data": "pn|pw|pts"}],
@@ -1152,6 +1156,9 @@ def handle_painel(ctx, uid: int, parts: list[str], cq: dict[str, Any]) -> None:
             note = f"Campeonato de futebol: {arg} rodadas"
         else:
             dirty = False
+    elif sub == "crl" and arg in {"lento", "normal"}:
+        cfg["fut_camp_ritmo"] = arg
+        note = f"Ritmo do campeonato: {'lento (~1 min por rodada)' if arg == 'lento' else 'normal (~22 s por rodada)'}"
     elif sub == "th" and arg in themes():
         cur = set(enabled_themes(cfg))
         if arg in cur and len(cur) == 1:

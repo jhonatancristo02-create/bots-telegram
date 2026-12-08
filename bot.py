@@ -1826,6 +1826,10 @@ def dispatch_message(ctx: Ctx, message: dict[str, Any]) -> None:
     text = (message.get("text") or message.get("caption") or "").strip()
     if not text or is_service:
         return
+    # @username digitado na tela de permissão do /painel (admin): consome a mensagem
+    # (não cai no fluxo de texto comum) e abre a tela de jogos da pessoa.
+    if text.startswith("@") and painel_grupo.consume_username_input(ctx, chat_id, uid, text):
+        return
     mid = message.get("message_id")
     m_mod = CMD_RE.match(text)
     if m_mod and (not m_mod.group(2) or m_mod.group(2).lower() == BOT_USERNAME.lower()):

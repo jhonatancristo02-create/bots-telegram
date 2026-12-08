@@ -1,0 +1,245 @@
+{
+  "_meta": {
+    "descricao": "Odds iniciais por time (valores de exibicao, nao afetam placares nem resultados). Favorito = odd menor. Ajuste aqui ou na config por instancia ('odds').",
+    "como_ajustar": "Edite o numero ao lado do time neste arquivo (ex.: 'Manchester City': 1.80) ou preencha 'odds' na config do grupo. Formato decimal, ex.: 1.80."
+  },
+  "times": {
+    "Alemanha": {
+      "odd": 3.0
+    },
+    "Argentina": {
+      "odd": 2.4
+    },
+    "Arsenal": {
+      "odd": 1.9
+    },
+    "Aston Villa": {
+      "odd": 3.4
+    },
+    "Atalanta": {
+      "odd": 3.2
+    },
+    "Athletic Bilbao": {
+      "odd": 3.8
+    },
+    "Athletico-PR": {
+      "odd": 3.4
+    },
+    "Atlético de Madrid": {
+      "odd": 2.8
+    },
+    "Atlético-MG": {
+      "odd": 3.4
+    },
+    "Bahia": {
+      "odd": 4.0
+    },
+    "Barcelona": {
+      "odd": 1.8
+    },
+    "Bayer Leverkusen": {
+      "odd": 3.0
+    },
+    "Bayern de Munique": {
+      "odd": 1.6
+    },
+    "Benfica": {
+      "odd": 3.8
+    },
+    "Bologna": {
+      "odd": 4.5
+    },
+    "Borussia Dortmund": {
+      "odd": 2.8
+    },
+    "Borussia Mönchengladbach": {
+      "odd": 5.5
+    },
+    "Botafogo": {
+      "odd": 3.0
+    },
+    "Brasil": {
+      "odd": 2.2
+    },
+    "Brighton": {
+      "odd": 4.5
+    },
+    "Bélgica": {
+      "odd": 4.5
+    },
+    "Chelsea": {
+      "odd": 2.6
+    },
+    "Colômbia": {
+      "odd": 5.5
+    },
+    "Corinthians": {
+      "odd": 3.2
+    },
+    "Croácia": {
+      "odd": 5.5
+    },
+    "Cruzeiro": {
+      "odd": 3.0
+    },
+    "Eintracht Frankfurt": {
+      "odd": 3.8
+    },
+    "Espanha": {
+      "odd": 2.2
+    },
+    "Estados Unidos": {
+      "odd": 7.0
+    },
+    "Everton": {
+      "odd": 5.5
+    },
+    "Fiorentina": {
+      "odd": 4.5
+    },
+    "Flamengo": {
+      "odd": 1.8
+    },
+    "Fluminense": {
+      "odd": 3.8
+    },
+    "Fortaleza": {
+      "odd": 5.0
+    },
+    "França": {
+      "odd": 2.0
+    },
+    "Grêmio": {
+      "odd": 4.2
+    },
+    "Holanda": {
+      "odd": 3.8
+    },
+    "Inglaterra": {
+      "odd": 2.6
+    },
+    "Inter": {
+      "odd": 2.0
+    },
+    "Internacional": {
+      "odd": 3.8
+    },
+    "Itália": {
+      "odd": 4.0
+    },
+    "Japão": {
+      "odd": 6.5
+    },
+    "Juventus": {
+      "odd": 2.4
+    },
+    "Lazio": {
+      "odd": 3.8
+    },
+    "Lens": {
+      "odd": 5.0
+    },
+    "Lille": {
+      "odd": 4.0
+    },
+    "Liverpool": {
+      "odd": 2.0
+    },
+    "Lyon": {
+      "odd": 3.6
+    },
+    "Manchester City": {
+      "odd": 1.7
+    },
+    "Manchester United": {
+      "odd": 3.6
+    },
+    "Marrocos": {
+      "odd": 6.0
+    },
+    "Milan": {
+      "odd": 2.8
+    },
+    "Monaco": {
+      "odd": 3.4
+    },
+    "México": {
+      "odd": 7.0
+    },
+    "Napoli": {
+      "odd": 2.4
+    },
+    "Newcastle": {
+      "odd": 3.0
+    },
+    "Nice": {
+      "odd": 4.5
+    },
+    "Olympique de Marseille": {
+      "odd": 3.2
+    },
+    "PSG": {
+      "odd": 1.5
+    },
+    "Palmeiras": {
+      "odd": 2.0
+    },
+    "Porto": {
+      "odd": 4.0
+    },
+    "Portugal": {
+      "odd": 3.0
+    },
+    "RB Leipzig": {
+      "odd": 3.4
+    },
+    "Real Betis": {
+      "odd": 4.0
+    },
+    "Real Madrid": {
+      "odd": 1.7
+    },
+    "Real Sociedad": {
+      "odd": 4.2
+    },
+    "Rennes": {
+      "odd": 4.5
+    },
+    "Roma": {
+      "odd": 3.4
+    },
+    "Santos": {
+      "odd": 3.6
+    },
+    "Sevilla": {
+      "odd": 4.5
+    },
+    "Stuttgart": {
+      "odd": 4.2
+    },
+    "São Paulo": {
+      "odd": 3.4
+    },
+    "Tottenham": {
+      "odd": 3.2
+    },
+    "Uruguai": {
+      "odd": 5.0
+    },
+    "Valencia": {
+      "odd": 5.0
+    },
+    "Vasco": {
+      "odd": 4.5
+    },
+    "Villarreal": {
+      "odd": 3.6
+    },
+    "West Ham": {
+      "odd": 5.0
+    },
+    "Wolfsburg": {
+      "odd": 5.0
+    }
+  }
+}
