@@ -255,7 +255,19 @@ def caption_for(kind: str, state: dict[str, Any], *, minutes: int, ended_text: s
             "Cada quadradinho é uma letra. Mande a palavra aqui no grupo (uma por mensagem) e eu revelo na imagem.\n"
             f"{done}/{len(words)} reveladas · {minutes} min."
         )
-    return base + (f"\n\n{ended_text}" if ended_text else "")
+    tail = ""
+    if ended_text:
+        # A legenda de foto tem limite: cabe só o começo do resumo, por linhas inteiras.
+        # O resumo completo já foi enviado como mensagem no grupo.
+        keep: list[str] = []
+        used = _plain_len(base)
+        for line in ended_text.split("\n"):
+            if used + _plain_len(line) + 1 > CAPTION_LIMIT:
+                break
+            keep.append(line)
+            used += _plain_len(line) + 1
+        tail = "\n\n" + "\n".join(keep) if keep else ""
+    return base + tail
 
 
 def _plain_len(html_text: str) -> int:
@@ -828,6 +840,48 @@ def _pts_txt(conn, chat_id: int, uid: int | None, got: int) -> str:
     return f"{pj.plus(got)} · saldo {store.balance(conn, int(chat_id), int(uid))} pts"
 
 
+def _mention(conn, uid: int) -> str:
+    """@username literal, ou link para o perfil quando a pessoa não tem username."""
+    return store.mention(conn, int(uid))
+
+
+def _blocos_resultado(conn, chat_id: int, *, resposta: str,
+                      acertaram: list[tuple[int, str]] | None = None,
+                      erraram: list[int] | None = None,
+                      faltaram: list[str] | None = None,
+                      pontos: dict[int, int] | None = None,
+                      extra: str = "") -> str:
+    """Resumo de fim de rodada no padrão fixo, um bloco por vez, separados por linha vazia:
+    resposta certa → acertaram → erraram → pontos (→ extra). Bloco vazio some.
+
+    acertaram: [(uid, sufixo)] — o sufixo vai colado na menção (ex.: " ⚡", " — 3 palavras").
+    erraram: [uid] — só menções. faltaram: palavras que ninguém achou (ocultas/cruzadinha).
+    pontos: {uid: pontos_ganhos} — só quem ganhou > 0, no padrão "(+N pontos) · saldo X pts"."""
+    parts = [resposta]
+    if acertaram:
+        linhas = "\n".join(_mention(conn, uid) + suffix for uid, suffix in acertaram[:15])
+        more = f"\ne mais {len(acertaram) - 15}" if len(acertaram) > 15 else ""
+        parts.append(f"✅ Acertaram ({len(acertaram)}):\n{linhas}{more}")
+    elif acertaram is not None:
+        parts.append("Ninguém acertou dessa vez.")
+    if erraram:
+        nomes = " ".join(_mention(conn, uid) for uid in erraram[:15])
+        more = f" e mais {len(erraram) - 15}" if len(erraram) > 15 else ""
+        parts.append(f"❌ Erraram ({len(erraram)}): {nomes}{more}")
+    elif faltaram:
+        parts.append(f"❌ Faltaram ({len(faltaram)}): " + ", ".join(escape(m) for m in faltaram))
+    if pontos:
+        linhas = []
+        for uid, got in sorted(pontos.items(), key=lambda kv: (-kv[1], int(kv[0]))):
+            if got > 0:
+                linhas.append(f"{_mention(conn, uid)}{pj.plus(got)} · saldo {store.balance(conn, chat_id, uid)} pts")
+        if linhas:
+            parts.append("🏆 Pontos:\n" + "\n".join(linhas))
+    if extra:
+        parts.append(extra)
+    return "\n\n".join(parts)
+
+
 def _ledger_points_for_round(conn, chat_id: int, kind: str, gid: int) -> dict[int, int]:
     rows = conn.execute(
         "SELECT user_id, SUM(points) AS p FROM ledger WHERE chat_id=? AND reason=? AND ref=? GROUP BY user_id",
@@ -932,19 +986,35 @@ def finish(ctx, gid: int, status: str, *, reply_to: int | None = None, reason: s
     if kind == "termo":
         word = escape((state.get("answer_d") or state["answer"]).upper())
         n = len(state["guesses"])
+        tent = f"({n} tentativa{'s' if n != 1 else ''})"
+        seen: list[int] = []
+        for gu in state["guesses"]:
+            if int(gu["uid"]) not in seen:
+                seen.append(int(gu["uid"]))
         if final_status == "won":
             pts = v["termo"] + (v["termo_bonus"] if n <= 3 else 0) if v["termo"] else 0
-            got = _award(conn, g, state["winner"]["uid"], "termo", f"r{gid}", pts)
-            ended = (f"🎉 <b>{escape(state['winner']['name'])}</b> acertou! A palavra era <b>{word}</b> "
-                     f"({n} tentativa{'s' if n != 1 else ''}){_pts_txt(conn, chat_id, state['winner']['uid'], got)}.")
+            wuid = int(state["winner"]["uid"])
+            got = _award(conn, g, wuid, "termo", f"r{gid}", pts)
+            ended = _blocos_resultado(
+                conn, chat_id, resposta=f"🎉 Resposta certa: <b>{word}</b> {tent}",
+                acertaram=[(wuid, " — acertou!")],
+                erraram=[u for u in seen if u != wuid] or None,
+                pontos={wuid: got} if got else None)
         elif final_status == "lost":
-            ended = f"😬 Acabaram as tentativas! A palavra era <b>{word}</b>."
+            ended = _blocos_resultado(
+                conn, chat_id, resposta=f"😬 Acabaram as tentativas! Resposta certa: <b>{word}</b> {tent}",
+                acertaram=[], erraram=seen or None)
         elif reason == "stop":
-            ended = f"🛑 Rodada encerrada. A palavra era <b>{word}</b>."
+            ended = _blocos_resultado(
+                conn, chat_id, resposta=f"🛑 Rodada encerrada. Resposta certa: <b>{word}</b> {tent}",
+                acertaram=[], erraram=seen or None)
         else:
-            ended = f"⏰ Tempo esgotado! A palavra era <b>{word}</b>."
+            ended = _blocos_resultado(
+                conn, chat_id, resposta=f"⏰ Tempo esgotado! Resposta certa: <b>{word}</b> {tent}",
+                acertaram=[], erraram=seen or None)
     elif kind in WORD_KINDS:
-        ended = _ocultas_summary(state, final_status, reason, last_hit, points=_round_points(conn, chat_id, kind, gid))
+        ended = _ocultas_summary(conn, chat_id, state, final_status, reason, last_hit,
+                                 points=_round_points(conn, chat_id, kind, gid))
     else:
         ended = _quick_ended(conn, g, state, final_status, reason, v)
     hold = getattr(ctx, "cmd_capture_skip", False)
@@ -987,28 +1057,39 @@ def _round_points(conn, chat_id: int, kind: str, gid: int) -> dict[int, int]:
     return {int(r["user_id"]): int(r["p"] or 0) for r in rows}
 
 
-def _ocultas_summary(state: dict[str, Any], status: str, reason: str, last_hit: tuple[str, str] | None,
+def _ocultas_summary(conn, chat_id: int, state: dict[str, Any], status: str, reason: str,
+                     last_hit: tuple[str, str] | None,
                      points: dict[int, int] | None = None) -> str:
     placar: dict[str, int] = {}
-    pts_by_name: dict[str, int] = {}
+    uid_by_name: dict[str, int] = {}
     for w in state["words"]:
         if w.get("by"):
             placar[w["name"]] = placar.get(w["name"], 0) + 1
-            pts_by_name[w["name"]] = (points or {}).get(int(w["by"]), 0)
+            uid_by_name[w["name"]] = int(w["by"])
     done = sum(placar.values())
     total = len(state["words"])
-    head = "🏁 <b>Todas reveladas!</b>" if status == "done" else ("🛑 <b>Rodada encerrada.</b>" if reason == "stop" else "⏰ <b>Tempo esgotado!</b>")
-    lines = [f"{head} {done}/{total} palavras."]
-    if placar:
-        rank = sorted(placar.items(), key=lambda kv: (-kv[1], kv[0].lower()))
-        lines.append("Quem acertou: " + " · ".join(
-            f"<b>{escape(n)}</b> {c}" + (f" (+{pts_by_name[n]} pts)" if pts_by_name.get(n) else "") for n, c in rank))
-    else:
-        lines.append("Ninguém acertou dessa vez.")
+    titulo = "🏁 <b>Todas reveladas!</b>" if status == "done" else ("🛑 <b>Rodada encerrada.</b>" if reason == "stop" else "⏰ <b>Tempo esgotado!</b>")
+    resposta = "✅ Resposta certa: " + ", ".join(escape(w["d"]) for w in state["words"])
+    rank = sorted(placar.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+    acertaram = [(uid_by_name[n], f" — {c} palavra{'s' if c != 1 else ''}") for n, c in rank]
+    ganhos = {uid_by_name[n]: (points or {}).get(uid_by_name[n], 0) for n in placar}
     missed = [w["d"] for w in state["words"] if not w.get("by")]
+    parts = [f"{titulo} {done}/{total} palavras.", resposta]
+    if acertaram:
+        linhas = "\n".join(_mention(conn, uid) + suffix for uid, suffix in acertaram[:15])
+        more = f"\ne mais {len(acertaram) - 15}" if len(acertaram) > 15 else ""
+        parts.append(f"✅ Acertaram ({len(acertaram)}):\n{linhas}{more}")
+    else:
+        parts.append("Ninguém acertou dessa vez.")
     if missed:
-        lines.append("Faltaram: " + ", ".join(escape(m) for m in missed))
-    return "\n".join(lines)
+        parts.append(f"❌ Faltaram ({len(missed)}): " + ", ".join(escape(m) for m in missed))
+    linhas_pts = []
+    for uid, got in sorted(ganhos.items(), key=lambda kv: (-kv[1], int(kv[0]))):
+        if got > 0:
+            linhas_pts.append(f"{_mention(conn, uid)}{pj.plus(got)} · saldo {store.balance(conn, chat_id, uid)} pts")
+    if linhas_pts:
+        parts.append("🏆 Pontos:\n" + "\n".join(linhas_pts))
+    return "\n\n".join(parts)
 
 
 def _flush(ctx, gid: int, *, final: str | None = None, caption: str | None = None, force: bool = False) -> bool:
@@ -1849,26 +1930,37 @@ def _rapido_ended(conn, g, state: dict[str, Any], status: str, reason: str, v: d
     """Resumo e pontos dos jogos rápidos novos. Pontos: sempre no ranking do bolão, nunca dinheiro."""
     gid, kind = int(g["id"]), g["kind"]
     ref = f"r{gid}"
+    chat_id = int(g["chat_id"])
     if kind == "numero":
         res = jx.numero_result(state)
-        head = f"🔢 O número era <b>{state['secret']}</b>."
+        resposta = f"🔢 Resposta certa: <b>{state['secret']}</b>"
         if not res:
-            return f"{head}\n{_stopped(reason)} Ninguém palpitou."
+            return f"{resposta}\n\n{_stopped(reason)} Ninguém palpitou."
         pts = v["numero_exato"] if res["exact"] else (v["numero"] if res["players"] >= 2 else 0)
         got = _award(conn, g, res["uid"], "numero", ref, pts)
-        if res["exact"]:
-            head_w = f"🎯 <b>{escape(res['name'])}</b> acertou na mosca!{_pts_txt(conn, int(g['chat_id']), res['uid'], got)}"
-        else:
-            head_w = (f"{_stopped(reason)} Ninguém acertou.\n🏆 <b>{escape(res['name'])}</b> chegou mais perto com "
-                      f"<b>{res['n']}</b> (a {res['dist']} de distância){_pts_txt(conn, int(g['chat_id']), res['uid'], got)}")
+        guesses = state.get("guesses") or {}
+        # Quem acertou na mosca sai da lista de erros; quem só chegou mais perto errou também.
+        erraram = sorted((int(uid) for uid in guesses if not res["exact"] or int(uid) != res["uid"]),
+                         key=lambda uid: float((guesses[str(uid)] or {}).get("t", 0)))
+        extra = ""
+        if not res["exact"]:
+            extra = (f"🏆 <b>{escape(res['name'])}</b> chegou mais perto com <b>{res['n']}</b> "
+                     f"(a {res['dist']} de distância)")
             if res["players"] < 2:
-                head_w += "\nPara valer pontos é preciso pelo menos 2 jogadores."
-        lista = sorted(((int(x["n"]), x.get("name") or "?") for x in (state.get("guesses") or {}).values()))
+                extra += "\n\nPara valer pontos é preciso pelo menos 2 jogadores."
+        lista = sorted(((int(x["n"]), int(uid)) for uid, x in guesses.items()))
         shown = lista[:10]
-        extra = ", ".join(f"{escape(n)} {num}" for num, n in shown)
+        palpites = " · ".join(f"{_mention(conn, uid)} {num}" for num, uid in shown)
         if len(lista) > 10:
-            extra += f" e mais {len(lista) - 10}"
-        return f"{head}\n{head_w}" + (f"\nPalpites: {extra}" if extra else "")
+            palpites += f" e mais {len(lista) - 10}"
+        if palpites:
+            extra = (extra + "\n\n" if extra else "") + f"Palpites: {palpites}"
+        return _blocos_resultado(
+            conn, chat_id, resposta=resposta,
+            acertaram=[(res["uid"], " — acertou na mosca!")] if res["exact"] else [],
+            erraram=erraram or None,
+            pontos={res["uid"]: got} if got else None,
+            extra=extra)
     if kind == "dado":
         res = jx.dado_result(state)
         em = state.get("emoji", "🎲")
@@ -1876,49 +1968,77 @@ def _rapido_ended(conn, g, state: dict[str, Any], status: str, reason: str, v: d
             return f"{em} {_stopped(reason)} Ninguém lançou."
         pts = v["dado"] if res["players"] >= 2 else 0
         got = _award(conn, g, res["uid"], "dado", ref, pts)
-        rolls = sorted(((-int(r["v"]), float(r.get("t", 0)), r.get("name") or "?") for r in state["rolls"].values()))
+        rolls = sorted(((-int(r["v"]), float(r.get("t", 0)), int(uid)) for uid, r in state["rolls"].items()))
+        erraram = [uid for _neg, _t, uid in rolls if uid != res["uid"]]
         shown = rolls[:10]
-        lista = ", ".join(f"{escape(n)} {-neg}" for neg, _, n in shown)
+        lista = " · ".join(f"{_mention(conn, uid)} {-neg}" for neg, _t, uid in shown)
         if len(rolls) > 10:
             lista += f" e mais {len(rolls) - 10}"
-        out = f"{em} <b>{escape(res['name'])}</b> venceu com <b>{res['v']}</b>!{_pts_txt(conn, int(g['chat_id']), res['uid'], got)}\nLançamentos: {lista}"
+        extra = f"Lançamentos: {lista}" if lista else ""
         if res["players"] < 2:
-            out += "\nPara valer pontos é preciso pelo menos 2 jogadores."
-        return out
+            extra = (extra + "\n\n" if extra else "") + "Para valer pontos é preciso pelo menos 2 jogadores."
+        return _blocos_resultado(
+            conn, chat_id, resposta=f"{em} Resposta certa: <b>{res['v']}</b> foi o maior lançamento",
+            acertaram=[(res["uid"], f" — venceu com <b>{res['v']}</b>")],
+            erraram=erraram or None,
+            pontos={res["uid"]: got} if got else None,
+            extra=extra)
     if kind in ("vf", "parimpar"):
         answers = state.get("answers") or {}
-        right = sorted(((float(a.get("t", 0)), int(u), a.get("name") or "?") for u, a in answers.items()
-                        if int(a.get("o", -1)) == int(state["correct"])))
-        correct = state["opts"][state["correct"]]
+        correct = int(state["correct"])
+        right = sorted(((float(a.get("t", 0)), int(u)) for u, a in answers.items()
+                        if int(a.get("o", -1)) == correct))
+        wrong = sorted(((float(a.get("t", 0)), int(u)) for u, a in answers.items()
+                        if int(a.get("o", -1)) != correct))
         if kind == "vf":
-            head = f"🧐 Resposta: <b>{correct}</b>. {escape(state.get('why') or '')}"
+            resposta = f"🧐 Resposta certa: <b>{state['opts'][correct]}</b>. {escape(state.get('why') or '')}"
         else:
-            head = f"🤞 Saiu <b>{state['secret']}</b>: <b>{correct}</b>!"
-        if not right:
-            return head + "\nNinguém acertou dessa vez." if answers else head + "\nNinguém respondeu."
+            resposta = f"🤞 Saiu <b>{state['secret']}</b> — resposta certa: <b>{state['opts'][correct]}</b>!"
+        if not answers:
+            return f"{resposta}\n\nNinguém respondeu."
         pts = v[kind] if (kind == "vf" or len(answers) >= 2) else 0
-        names = []
-        for i, (_, uid, name) in enumerate(right):
-            got = _award(conn, g, uid, kind, ref, pts)
-            if i < 15:
-                names.append(f"<b>{escape(name)}</b>" + (f" +{got}" if got else ""))
-        more = f" e mais {len(right) - 15}" if len(right) > 15 else ""
-        tail = "\nPara valer pontos é preciso pelo menos 2 jogadores." if kind == "parimpar" and len(answers) < 2 else ""
-        return f"{head}\nAcertaram ({len(right)}): " + ", ".join(names) + more + tail
+        ganhos = {}
+        for _, uid in right:
+            ganhos[uid] = _award(conn, g, uid, kind, ref, pts)
+        extra = "Para valer pontos é preciso pelo menos 2 jogadores." if kind == "parimpar" and len(answers) < 2 else ""
+        return _blocos_resultado(
+            conn, chat_id, resposta=resposta,
+            acertaram=[(uid, "") for _, uid in right],
+            erraram=[uid for _, uid in wrong] or None,
+            pontos=ganhos if any(ganhos.values()) else None,
+            extra=extra)
     w = state.get("winner") or {}
     got = _award(conn, g, w["uid"], kind, ref, v[kind]) if status == "won" and w.get("uid") else 0
     if kind == "secreto":
+        resposta = f"🔐 Resposta certa: o número secreto era <b>{state['secret']}</b>"
+        triers = [int(uid) for uid in (state.get("tries") or {})]
         if status == "won":
-            return f"🔐 <b>{escape(w['name'])}</b> descobriu o número secreto: <b>{state['secret']}</b>!{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
-        return f"{_stopped(reason)} O número secreto era <b>{state['secret']}</b>."
+            wuid = int(w["uid"])
+            return _blocos_resultado(
+                conn, chat_id, resposta=resposta,
+                acertaram=[(wuid, " — descobriu o número secreto!")],
+                erraram=[u for u in triers if u != wuid] or None,
+                pontos={wuid: got} if got else None)
+        return _blocos_resultado(conn, chat_id, resposta=resposta,
+                                 acertaram=[], erraram=triers or None)
     if kind == "digita":
+        resposta = f"⌨️ Resposta certa: <code>{escape(state['show'])}</code>"
         if status == "won":
-            return f"⌨️ <b>{escape(w['name'])}</b> digitou primeiro!{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
-        return f"{_stopped(reason)} Ninguém digitou: <code>{escape(state['show'])}</code>"
+            wuid = int(w["uid"])
+            return _blocos_resultado(
+                conn, chat_id, resposta=resposta,
+                acertaram=[(wuid, " — digitou primeiro!")],
+                pontos={wuid: got} if got else None)
+        return f"{resposta}\n\n{_stopped(reason)} Ninguém digitou."
     # emoji
+    resposta = f"😎 Resposta certa: {state['e']} = <b>{escape(state['d'])}</b>"
     if status == "won":
-        return f"😎 <b>{escape(w['name'])}</b> acertou: {state['e']} = <b>{escape(state['d'])}</b>{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
-    return f"{_stopped(reason)} Era <b>{escape(state['d'])}</b> ({state['e']})."
+        wuid = int(w["uid"])
+        return _blocos_resultado(
+            conn, chat_id, resposta=resposta,
+            acertaram=[(wuid, " — acertou!")],
+            pontos={wuid: got} if got else None)
+    return f"{resposta}\n\n{_stopped(reason)} Ninguém acertou dessa vez."
 
 
 def _quick_ended(conn, g, state: dict[str, Any], status: str, reason: str, v: dict[str, int]) -> str:
@@ -1926,32 +2046,51 @@ def _quick_ended(conn, g, state: dict[str, Any], status: str, reason: str, v: di
     if kind in RAPIDOS:
         return _rapido_ended(conn, g, state, status, reason, v)
     if kind == "quiz":
-        right = sorted(((float(a.get("t", 0)), int(u), a.get("name") or "?") for u, a in (state.get("answers") or {}).items()
-                        if int(a.get("o", -1)) == int(state["correct"])))
-        head = f"⚽ Resposta certa: <b>{escape(state['opts'][state['correct']])}</b>"
-        if not right:
-            return head + "\nNinguém acertou dessa vez."
-        names = []
-        for i, (_, uid, name) in enumerate(right):
+        answers = state.get("answers") or {}
+        correct = int(state["correct"])
+        right = sorted(((float(a.get("t", 0)), int(u)) for u, a in answers.items()
+                        if int(a.get("o", -1)) == correct))
+        wrong = sorted(((float(a.get("t", 0)), int(u)) for u, a in answers.items()
+                        if int(a.get("o", -1)) != correct))
+        resposta = f"⚽ Resposta certa: <b>{escape(state['opts'][correct])}</b>"
+        if not answers:
+            return f"{resposta}\n\nNinguém respondeu."
+        ganhos = {}
+        for i, (_, uid) in enumerate(right):
             pts = v["quiz"] + (v["quiz_bonus"] if i == 0 else 0) if v["quiz"] else 0
-            got = _award(conn, g, uid, "quiz", f"r{gid}", pts)
-            if i < 15:
-                names.append(f"<b>{escape(name)}</b>" + (f" +{got}" if got else "") + (" ⚡" if i == 0 else ""))
-        more = f" e mais {len(right) - 15}" if len(right) > 15 else ""
-        return f"{head}\nAcertaram ({len(right)}): " + ", ".join(names) + more
+            ganhos[uid] = _award(conn, g, uid, "quiz", f"r{gid}", pts)
+        return _blocos_resultado(
+            conn, int(g["chat_id"]), resposta=resposta,
+            acertaram=[(uid, " ⚡" if i == 0 else "") for i, (_, uid) in enumerate(right)],
+            erraram=[uid for _, uid in wrong] or None,
+            pontos=ganhos if any(ganhos.values()) else None)
     w = state.get("winner") or {}
     got = _award(conn, g, w["uid"], kind, f"r{gid}", v[kind]) if status == "won" and w.get("uid") else 0
     if kind == "conta":
+        resposta = f"🧮 Resposta certa: {escape(state['expr'])} = <b>{state['ans']}</b>"
         if status == "won":
-            return f"🧮 <b>{escape(w['name'])}</b> acertou! {escape(state['expr'])} = <b>{state['ans']}</b>{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
-        return f"{'🛑 Encerrada' if reason == 'stop' else '⏰ Ninguém acertou'}: {escape(state['expr'])} = <b>{state['ans']}</b>"
+            wuid = int(w["uid"])
+            return _blocos_resultado(
+                conn, int(g["chat_id"]), resposta=resposta,
+                acertaram=[(wuid, " — acertou!")],
+                pontos={wuid: got} if got else None)
+        return f"{resposta}\n\n{'🛑 Encerrada' if reason == 'stop' else '⏰ Ninguém acertou'}."
     word = escape(state["d"].upper())
+    resposta = f"🔀 Resposta certa: <b>{word}</b>" if kind == "anagrama" else f"🪢 Resposta certa: <b>{word}</b>"
     if kind == "anagrama":
         if status == "won":
-            return f"🔀 <b>{escape(w['name'])}</b> desembaralhou: <b>{word}</b>{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
-        return f"{'🛑 Rodada encerrada' if reason == 'stop' else '⏰ Tempo esgotado'}! A palavra era <b>{word}</b>."
+            wuid = int(w["uid"])
+            return _blocos_resultado(
+                conn, int(g["chat_id"]), resposta=resposta,
+                acertaram=[(wuid, " — desembaralhou!")],
+                pontos={wuid: got} if got else None)
+        return f"{resposta}\n\n{'🛑 Rodada encerrada' if reason == 'stop' else '⏰ Tempo esgotado'}! Ninguém acertou dessa vez."
     if status == "won":
-        return f"🪢 <b>{escape(w['name'])}</b> completou a forca: <b>{word}</b>{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
+        wuid = int(w["uid"])
+        return _blocos_resultado(
+            conn, int(g["chat_id"]), resposta=resposta,
+            acertaram=[(wuid, " — completou a forca!")],
+            pontos={wuid: got} if got else None)
     if status == "lost":
-        return f"💀 Enforcado! A palavra era <b>{word}</b>."
-    return f"{'🛑 Rodada encerrada' if reason == 'stop' else '⏰ Tempo esgotado'}! A palavra era <b>{word}</b>."
+        return f"{resposta}\n\n💀 Enforcado! Ninguém completou a forca."
+    return f"{resposta}\n\n{'🛑 Rodada encerrada' if reason == 'stop' else '⏰ Tempo esgotado'}! Ninguém completou a forca."

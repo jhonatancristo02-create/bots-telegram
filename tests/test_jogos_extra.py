@@ -132,7 +132,7 @@ class TestNumero(GBase):
         txt = [t for t in self.sent_texts() if "chegou mais perto" in t][0]
         self.assertIn("<b>45</b>", txt)
         self.assertIn("a 5 de distância", txt)
-        self.assertIn("O número era <b>50</b>", txt)
+        self.assertIn("Resposta certa: <b>50</b>", txt)
 
     def test_one_guess_per_person_and_no_repeated_number(self):
         self.start(50)
@@ -280,8 +280,10 @@ class TestDado(GBase):
         self.assertEqual(total(self.conn, BRUNO), 1)
         self.assertEqual(total(self.conn, CAIO), 0)
         t = [t for t in self.sent_texts() if "venceu com" in t][0]
-        self.assertIn("<b>Bruno</b> venceu", t)                                       # empate no 6: Bruno lançou antes de Caio
+        self.assertIn("Bruno", t)                                             # empate no 6: Bruno lançou antes de Caio
         self.assertIn("<b>6</b>", t)
+        self.assertIn("❌ Erraram (3)", t)
+        self.assertIn("🏆 Pontos:", t)
 
     def test_ignores_forward_wrong_emoji_bots_and_repeat(self):
         self.cmd("/dado")
@@ -343,7 +345,7 @@ class TestVF(GBase):
         self.assertIsNone(self.game())
         self.assertEqual(total(self.conn, ALICE), 1)
         self.assertEqual(total(self.conn, BRUNO), 0)
-        self.assertTrue(any("Resposta:" in t and st["why"] in t.replace("&#x27;", "'") for t in self.sent_texts()))
+        self.assertTrue(any("Resposta certa:" in t and st["why"] in t.replace("&#x27;", "'") for t in self.sent_texts()))
         late = self.answer(DANI, right, gid=g["id"])
         self.assertIn("acabou", late[0]["params"]["text"])
 
@@ -382,7 +384,7 @@ class TestEmoji(GBase):
         self.assertIn("bandeira", self.sent_texts()[-1])
         self.clock.t += 61
         palavras.tick(self.ctx)
-        self.assertTrue(any("Era" in t and st["d"] in t for t in self.sent_texts()))
+        self.assertTrue(any("Resposta certa" in t and st["d"] in t for t in self.sent_texts()))
 
     def test_bad_category(self):
         self.cmd("/emoji xyz")

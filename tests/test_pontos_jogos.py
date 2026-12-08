@@ -129,7 +129,8 @@ class TestPontosNosJogos(GBase):
         self.assertEqual(total(self.conn, ALICE), 1)
         self.assertEqual(total(self.conn, BRUNO), len(words) - 1)
         summary = [t for t in self.sent_texts() if "Todas reveladas" in t][0]
-        self.assertIn(f"(+{len(words) - 1} pts)", summary)
+        self.assertIn(f"(+{len(words) - 1} pontos)", summary)
+        self.assertIn("✅ Acertaram (2)", summary)
 
     def test_cruzadinha_points_and_cap_in_messages(self):
         self.set_cfg(jogos_pontos_teto=2)
@@ -231,7 +232,10 @@ class TestQuiz(GBase):
         self.assertEqual(total(self.conn, ALICE), 1)
         self.assertEqual(total(self.conn, CAIO), 0)
         summary = [t for t in self.sent_texts() if "Resposta certa" in t][0]
-        self.assertIn("Bruno</b> +2", summary)
+        self.assertIn("Bruno", summary)
+        self.assertIn("(+2 pontos)", summary)
+        self.assertIn("❌ Erraram (1)", summary)
+        self.assertIn("@caio", summary)
         ed = [a for a in self.tg.actions if a["method"] == "editMessageText"]
         self.assertTrue(ed)
         self.assertEqual(self.edits(), [])                                 # quiz é texto: nada de editMessageMedia
