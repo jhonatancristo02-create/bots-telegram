@@ -1,0 +1,11 @@
+Listas de palavras do jogo "Acerte a palavra" (validas.txt / respostas.txt)
+- validas.txt: palavras de 5 letras (sem acento) extraídas da lista de palavras do português do Brasil do
+  IME-USP (https://www.ime.usp.br/~pf/dicios/, br-utf8.txt, curadoria de Paulo Feofiloff), licenciada
+  Creative Commons Atribuição 4.0 (CC BY 4.0); derivada do br.ispell (Ricardo Ueda Karpischek, GPL).
+  Crédito: "Lista de palavras do português do Brasil, IME-USP (Paulo Feofiloff), CC BY 4.0".
+  Filtro aplicado: só palavras minúsculas, só letras, exatamente 5 letras, sem acento.
+- respostas.txt e temas.json: curadoria própria deste projeto.
+- Nenhuma consulta à internet em tempo de execução.
+Fonte DejaVu Sans Bold: licença livre Bitstream Vera/DejaVu (fonts/DejaVu-LICENSE.txt).
+
+dicas.json: dicas da Cruzadinha escritas à mão para este projeto (curadoria própria, sem fonte externa).

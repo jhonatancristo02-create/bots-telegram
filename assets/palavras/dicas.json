@@ -1,0 +1,1392 @@
+{
+"futebol": [
+[
+"gol",
+"Bola na rede, torcida em festa"
+],
+[
+"bola",
+"Redonda, rola no gramado e todo mundo quer chutar"
+],
+[
+"falta",
+"Infração marcada pelo juiz"
+],
+[
+"pênalti",
+"Cobrança da marca da cal"
+],
+[
+"escanteio",
+"Tiro de canto"
+],
+[
+"drible",
+"Jogada que passa pelo marcador"
+],
+[
+"chute",
+"Pancada na bola"
+],
+[
+"cabeceio",
+"Toque na bola com a cabeça"
+],
+[
+"goleiro",
+"Camisa 1, defende o gol"
+],
+[
+"zagueiro",
+"Marcador do miolo da defesa"
+],
+[
+"lateral",
+"Jogador do corredor, ou arremesso de lado"
+],
+[
+"volante",
+"Meio-campista que protege a defesa"
+],
+[
+"atacante",
+"Quem joga para fazer gol"
+],
+[
+"meia",
+"Armador do meio-campo"
+],
+[
+"craque",
+"Jogador acima da média"
+],
+[
+"torcida",
+"Quem canta e apoia da arquibancada"
+],
+[
+"estádio",
+"Casa do jogo, com arquibancada"
+],
+[
+"apito",
+"Instrumento do árbitro"
+],
+[
+"cartão",
+"Amarelo ou vermelho, mostrado pelo juiz"
+],
+[
+"amarelo",
+"Cartão de advertência"
+],
+[
+"vermelho",
+"Cartão de expulsão"
+],
+[
+"trave",
+"Poste do gol"
+],
+[
+"travessão",
+"Barra horizontal de cima da meta"
+],
+[
+"rede",
+"Balança quando a bola entra"
+],
+[
+"campo",
+"Retângulo verde do jogo"
+],
+[
+"gramado",
+"Piso de grama do jogo"
+],
+[
+"tática",
+"Plano de jogo do treinador"
+],
+[
+"técnico",
+"Comanda o time à beira do campo"
+],
+[
+"banco",
+"Onde ficam os reservas"
+],
+[
+"reserva",
+"Quem começa o jogo fora do time"
+],
+[
+"titular",
+"Jogador que começa a partida"
+],
+[
+"camisa",
+"Uniforme da parte de cima"
+],
+[
+"chuteira",
+"Calçado do jogador"
+],
+[
+"árbitro",
+"Comanda a partida e usa apito"
+],
+[
+"campeão",
+"Quem ergue a taça"
+],
+[
+"taça",
+"Troféu que o campeão levanta"
+],
+[
+"título",
+"Conquista de quem vence o campeonato"
+],
+[
+"copa",
+"Torneio de seleções a cada 4 anos"
+],
+[
+"rodada",
+"Conjunto de jogos da mesma semana"
+],
+[
+"empate",
+"Resultado sem vencedor"
+],
+[
+"vitória",
+"Quando o time ganha"
+],
+[
+"derrota",
+"Quando o time perde"
+],
+[
+"goleada",
+"Vitória com muitos gols"
+],
+[
+"cobrança",
+"Batida de bola parada"
+],
+[
+"barreira",
+"Fila de jogadores que bloqueia a bola parada"
+],
+[
+"gandula",
+"Garoto que devolve a bola ao campo"
+],
+[
+"zaga",
+"Linha de defesa"
+],
+[
+"ataque",
+"Setor que busca o gol"
+],
+[
+"defesa",
+"Setor que evita o gol"
+],
+[
+"meio",
+"___-campo: parte central do time"
+]
+],
+"times": [
+[
+"flamengo",
+"Mengão, o time mais popular do Rio"
+],
+[
+"palmeiras",
+"Verdão de São Paulo"
+],
+[
+"santos",
+"Time de Pelé, na Vila Belmiro"
+],
+[
+"vasco",
+"Gigante da Colina, de São Januário"
+],
+[
+"botafogo",
+"Estrela solitária do Rio"
+],
+[
+"cruzeiro",
+"Raposa de Minas"
+],
+[
+"grêmio",
+"Tricolor gaúcho, o Imortal"
+],
+[
+"atlético",
+"Galo de Minas"
+],
+[
+"bahia",
+"Tricolor de Aço de Salvador"
+],
+[
+"fortaleza",
+"Leão do Pici"
+],
+[
+"ceará",
+"Vozão de Porangabuçu"
+],
+[
+"sport",
+"Leão da Ilha do Retiro, em Recife"
+],
+[
+"vitória",
+"Leão da Barra, de Salvador"
+],
+[
+"athletico",
+"Furacão de Curitiba"
+],
+[
+"juventude",
+"Time de Caxias do Sul, o Ju"
+],
+[
+"coritiba",
+"Coxa de Curitiba"
+],
+[
+"goiás",
+"Esmeraldino de Goiânia"
+],
+[
+"remo",
+"Leão Azul do Pará"
+],
+[
+"paysandu",
+"Papão da Curuzu"
+],
+[
+"barcelona",
+"Time catalão do Camp Nou"
+],
+[
+"liverpool",
+"Reds de Anfield"
+],
+[
+"arsenal",
+"Gunners de Londres"
+],
+[
+"chelsea",
+"Blues de Stamford Bridge"
+],
+[
+"tottenham",
+"Spurs, do norte de Londres"
+],
+[
+"juventus",
+"Velha Senhora de Turim"
+],
+[
+"milan",
+"Rossoneri de San Siro"
+],
+[
+"inter",
+"Nerazzurri, rival do Milan"
+],
+[
+"napoli",
+"Time de Maradona na Itália"
+],
+[
+"roma",
+"Giallorossi, capital italiana"
+],
+[
+"lazio",
+"Time da águia no escudo, rival da Roma"
+],
+[
+"bayern",
+"Gigante de Munique"
+],
+[
+"dortmund",
+"Muralha Amarela da Alemanha"
+],
+[
+"benfica",
+"Águias de Lisboa"
+],
+[
+"porto",
+"Dragões do norte de Portugal"
+],
+[
+"sporting",
+"Leões de Lisboa, de Alvalade"
+],
+[
+"ajax",
+"Gigante de Amsterdã"
+],
+[
+"boca",
+"Juniors, da Bombonera"
+],
+[
+"river",
+"Millonarios, do Monumental de Núñez"
+],
+[
+"peñarol",
+"Carbonero de Montevidéu"
+],
+[
+"nacional",
+"Tricolor de Montevidéu"
+],
+[
+"city",
+"Time azul de Manchester, de Guardiola"
+],
+[
+"united",
+"Diabos Vermelhos de Manchester"
+],
+[
+"madrid",
+"Real, dos Galáticos e da Champions"
+],
+[
+"atalanta",
+"A Dea de Bérgamo"
+],
+[
+"sevilla",
+"Time andaluz do Sánchez-Pizjuán"
+],
+[
+"valencia",
+"Los Che, da Espanha"
+],
+[
+"lyon",
+"Olympique da terceira maior cidade francesa"
+],
+[
+"marseille",
+"Olympique da cidade portuária francesa"
+],
+[
+"monaco",
+"Time do principado da Riviera, na França"
+]
+],
+"cs2": [
+[
+"bomba",
+"Item que o time T planta"
+],
+[
+"mira",
+"Ponto de pontaria, no centro da tela"
+],
+[
+"rush",
+"Ataque rápido, todos juntos"
+],
+[
+"eco",
+"Rodada de economia, em gíria"
+],
+[
+"smoke",
+"Granada que cria cortina de fumaça"
+],
+[
+"flash",
+"Granada que cega o inimigo"
+],
+[
+"molotov",
+"Coquetel de fogo arremessado"
+],
+[
+"awp",
+"Rifle de sniper, forte e caro"
+],
+[
+"deagle",
+"Pistola potente, de um tiro na cabeça"
+],
+[
+"defuse",
+"Desarmar a bomba, em inglês"
+],
+[
+"mapa",
+"Cenário onde se joga a partida"
+],
+[
+"mirage",
+"Mapa clássico com mid e palace"
+],
+[
+"inferno",
+"Mapa italiano com a banana"
+],
+[
+"nuke",
+"Mapa de usina nuclear"
+],
+[
+"ancient",
+"Mapa de ruínas"
+],
+[
+"anubis",
+"Mapa egípcio, nome de deus"
+],
+[
+"vertigo",
+"Mapa de arranha-céu em obras"
+],
+[
+"dust",
+"Mapa do deserto, o mais famoso, com o número 2"
+],
+[
+"overpass",
+"Mapa com viaduto, na Alemanha"
+],
+[
+"train",
+"Mapa de pátio ferroviário"
+],
+[
+"ace",
+"Matar os cinco inimigos sozinho"
+],
+[
+"clutch",
+"Ganhar a rodada sozinho contra vários"
+],
+[
+"headshot",
+"Tiro na cabeça"
+],
+[
+"spray",
+"Padrão de tiros segurando o gatilho"
+],
+[
+"recoil",
+"Coice da arma ao atirar"
+],
+[
+"economia",
+"Dinheiro que o time gerencia entre rodadas"
+],
+[
+"save",
+"Guardar a arma sem lutar"
+],
+[
+"force",
+"Compra apertada, sem dinheiro sobrando"
+],
+[
+"bombsite",
+"Local A ou B onde se planta a bomba"
+],
+[
+"granada",
+"Arma de arremesso"
+],
+[
+"colete",
+"Protege o corpo dos tiros"
+],
+[
+"capacete",
+"Protege a cabeça dos tiros"
+],
+[
+"faca",
+"Arma corpo a corpo"
+],
+[
+"skin",
+"Visual que muda a aparência da arma"
+],
+[
+"rank",
+"Sua patente no matchmaking"
+],
+[
+"major",
+"Maior campeonato do jogo"
+],
+[
+"faceit",
+"Plataforma de partidas competitivas"
+],
+[
+"navi",
+"Time ucraniano de s1mple"
+],
+[
+"furia",
+"Time brasileiro com pantera no logo"
+],
+[
+"vitality",
+"Time francês das abelhas"
+],
+[
+"faze",
+"Clã famoso do logo vermelho e preto"
+],
+[
+"astralis",
+"Time dinamarquês dominante em 2018 e 2019"
+],
+[
+"donk",
+"Jovem russo, prodígio da Spirit"
+],
+[
+"niko",
+"Bósnio famoso pela mira, da Faze e da G2"
+],
+[
+"fallen",
+"O Professor, lenda brasileira do AWP"
+],
+[
+"coldzera",
+"Brasileiro dos dois Majors de 2016"
+],
+[
+"kscerato",
+"Rifler da FURIA, Kaike Cerato"
+],
+[
+"yuurih",
+"Rifler da FURIA, parceiro de KSCERATO"
+],
+[
+"drop",
+"Dar uma arma a um colega"
+],
+[
+"entry",
+"Primeiro a invadir o ponto"
+],
+[
+"awper",
+"Quem usa a AWP"
+],
+[
+"lurker",
+"Jogador que espreita sozinho pelas costas"
+],
+[
+"rifler",
+"Jogador de fuzil, a função mais comum"
+],
+[
+"sniper",
+"Atirador de longa distância"
+],
+[
+"pistola",
+"Arma secundária"
+],
+[
+"pause",
+"Interrupção tática da partida"
+],
+[
+"timeout",
+"Pausa tática pedida pelo time"
+],
+[
+"overtime",
+"Prorrogação depois do 15 a 15"
+],
+[
+"spawn",
+"Local onde o jogador nasce"
+],
+[
+"clip",
+"Trecho de jogada gravado para postar"
+],
+[
+"wallbang",
+"Tiro que atravessa a parede"
+],
+[
+"bunnyhop",
+"Pulos em sequência para ganhar velocidade"
+],
+[
+"tática",
+"Plano combinado do time"
+]
+],
+"nba": [
+[
+"lakers",
+"Time de Los Angeles, de roxo e dourado"
+],
+[
+"celtics",
+"Time de Boston, do trevo"
+],
+[
+"warriors",
+"Time de Curry, em San Francisco"
+],
+[
+"bulls",
+"Time de Chicago dos anos 90"
+],
+[
+"heat",
+"Time de Miami"
+],
+[
+"knicks",
+"Time de Nova York, do Madison Square Garden"
+],
+[
+"nets",
+"Time do Brooklyn"
+],
+[
+"spurs",
+"Time do Texas, de Duncan"
+],
+[
+"suns",
+"Time do Arizona, de Phoenix"
+],
+[
+"bucks",
+"Time do Wisconsin, de Milwaukee"
+],
+[
+"clippers",
+"Time de Los Angeles que não é o de roxo"
+],
+[
+"rockets",
+"Time de Houston"
+],
+[
+"mavericks",
+"Time de Dallas"
+],
+[
+"nuggets",
+"Time de Denver, campeão de 2023"
+],
+[
+"thunder",
+"Time de Oklahoma City"
+],
+[
+"raptors",
+"Time canadense de Toronto"
+],
+[
+"sixers",
+"Time da Filadélfia"
+],
+[
+"cavaliers",
+"Time de Cleveland"
+],
+[
+"pistons",
+"Time de Detroit"
+],
+[
+"pacers",
+"Time de Indiana"
+],
+[
+"hawks",
+"Time de Atlanta"
+],
+[
+"hornets",
+"Time de Charlotte"
+],
+[
+"magic",
+"Time de Orlando"
+],
+[
+"wizards",
+"Time de Washington"
+],
+[
+"jazz",
+"Time de Utah, com nome de ritmo musical"
+],
+[
+"kings",
+"Time de Sacramento"
+],
+[
+"blazers",
+"Time de Portland"
+],
+[
+"grizzlies",
+"Time de Memphis, o urso"
+],
+[
+"pelicans",
+"Time de Nova Orleans, de ave marinha"
+],
+[
+"lebron",
+"Rei James, camisa 23 ou 6"
+],
+[
+"curry",
+"Stephen, o maior arremessador de três"
+],
+[
+"durant",
+"Kevin, o Slim Reaper"
+],
+[
+"jordan",
+"Michael, o maior para muita gente"
+],
+[
+"kobe",
+"Mamba Negra, camisas 8 e 24"
+],
+[
+"shaq",
+"Gigante O'Neal dos Lakers"
+],
+[
+"giannis",
+"Grego Antetokounmpo, o Greek Freak"
+],
+[
+"jokic",
+"Sérvio de Denver, três vezes MVP"
+],
+[
+"doncic",
+"Esloveno Luka, craque de Dallas e Lakers"
+],
+[
+"tatum",
+"Jayson, estrela de Boston"
+],
+[
+"embiid",
+"Camaronês Joel, pivô da Filadélfia"
+],
+[
+"enterrada",
+"Cesta com a mão no aro"
+],
+[
+"bandeja",
+"Cesta correndo, com a bola perto do aro"
+],
+[
+"garrafão",
+"Área pintada embaixo da cesta"
+],
+[
+"rebote",
+"Bola que volta do aro ou da tabela"
+],
+[
+"cesta",
+"Onde a bola entra para pontuar"
+],
+[
+"tripla",
+"Cesta de três pontos"
+],
+[
+"quadra",
+"Piso onde o jogo acontece"
+],
+[
+"aro",
+"Argola da cesta"
+],
+[
+"tabela",
+"Placa de vidro atrás do aro"
+],
+[
+"finais",
+"Série decisiva do campeonato"
+],
+[
+"playoffs",
+"Mata-mata depois da temporada regular"
+],
+[
+"draft",
+"Seleção anual de novatos"
+]
+],
+"comidas": [
+[
+"arroz",
+"Branquinho, par do feijão no prato"
+],
+[
+"feijão",
+"Caldo escuro, par do arroz"
+],
+[
+"farofa",
+"Farinha torrada, ótima com churrasco"
+],
+[
+"pastel",
+"Massa frita da feira, de queijo ou carne"
+],
+[
+"coxinha",
+"Salgado de massa e frango, em forma de gota"
+],
+[
+"pizza",
+"Disco de massa com queijo, vem da Itália"
+],
+[
+"lasanha",
+"Massa em camadas, com molho e queijo"
+],
+[
+"macarrão",
+"Espaguete, penne e companhia"
+],
+[
+"feijoada",
+"Prato de feijão preto com carnes, de sábado"
+],
+[
+"churrasco",
+"Carne na brasa, domingo em família"
+],
+[
+"picanha",
+"Corte nobre do boi, com capa de gordura"
+],
+[
+"linguiça",
+"Embutido de carne, bom na brasa"
+],
+[
+"pão",
+"Alimento básico, assado na padaria"
+],
+[
+"queijo",
+"Feito de leite, minas ou coalho"
+],
+[
+"tapioca",
+"Crepe de goma, típico do Nordeste"
+],
+[
+"cuscuz",
+"Massa de milho cozida no vapor"
+],
+[
+"baião",
+"___ de dois: arroz com feijão-de-corda"
+],
+[
+"moqueca",
+"Peixe com dendê e leite de coco"
+],
+[
+"acarajé",
+"Bolinho de feijão-fradinho frito no dendê"
+],
+[
+"pudim",
+"Sobremesa de leite condensado com calda de caramelo"
+],
+[
+"sorvete",
+"Gelado, de casquinha ou pote"
+],
+[
+"açaí",
+"Fruta roxa do Norte, vira tigela com granola"
+],
+[
+"batata",
+"Tubérculo que vira frita ou purê"
+],
+[
+"salada",
+"Folhas e legumes crus"
+],
+[
+"omelete",
+"Ovos batidos, fritos e dobrados"
+],
+[
+"bolo",
+"Sobremesa de aniversário, com velinhas"
+],
+[
+"torta",
+"Massa recheada, doce ou salgada"
+],
+[
+"pamonha",
+"Feita com milho verde e envolta em palha"
+],
+[
+"canjica",
+"Doce de milho branco e leite, de festa junina"
+],
+[
+"paçoca",
+"Doce de amendoim esfarelado"
+],
+[
+"mandioca",
+"Raiz que vira farinha, também aipim"
+],
+[
+"galinha",
+"Ave de canja, põe ovos no galinheiro"
+],
+[
+"frango",
+"Ave assada de domingo, no forno"
+],
+[
+"bife",
+"Fatia de carne grelhada na chapa"
+],
+[
+"sushi",
+"Bolinho de arroz japonês com peixe cru"
+],
+[
+"taco",
+"Tortilha mexicana dobrada, com recheio"
+],
+[
+"pipoca",
+"Milho que estoura, companheira do cinema"
+],
+[
+"sanduíche",
+"Recheio entre duas fatias de pão"
+],
+[
+"rapadura",
+"Doce duro de cana, do Nordeste"
+],
+[
+"goiabada",
+"Doce de fruta em barra, vira Romeu e Julieta com queijo"
+],
+[
+"beijinho",
+"Brigadeiro branco de coco, enrolado"
+],
+[
+"empada",
+"Salgadinho de massa quebradiça, com recheio"
+],
+[
+"esfiha",
+"Pãozinho árabe aberto, com carne"
+],
+[
+"quibe",
+"Bolinho árabe de trigo e carne"
+],
+[
+"tomate",
+"Fruto vermelho do molho e da salada"
+],
+[
+"cebola",
+"Bulbo que faz chorar ao cortar"
+],
+[
+"alho",
+"Dente temperado da cozinha, afasta vampiros"
+]
+],
+"animais": [
+[
+"cachorro",
+"Melhor amigo do homem"
+],
+[
+"gato",
+"Felino doméstico que mia"
+],
+[
+"cavalo",
+"Relincha e galopa"
+],
+[
+"vaca",
+"Dá leite e muge"
+],
+[
+"porco",
+"Faz oinc e vive no chiqueiro"
+],
+[
+"ovelha",
+"Dá lã e bale"
+],
+[
+"galinha",
+"Põe ovos e cacareja"
+],
+[
+"pato",
+"Faz quá e nada na lagoa"
+],
+[
+"onça",
+"Maior felino das Américas, pintada"
+],
+[
+"leão",
+"Rei da selva, de juba"
+],
+[
+"tigre",
+"Felino listrado da Ásia"
+],
+[
+"urso",
+"Dorme no inverno e adora mel"
+],
+[
+"macaco",
+"Primata que come banana"
+],
+[
+"girafa",
+"Tem o pescoço mais longo"
+],
+[
+"zebra",
+"Cavalo listrado africano"
+],
+[
+"elefante",
+"Tem tromba e presas de marfim"
+],
+[
+"jacaré",
+"Réptil de boca grande do Pantanal"
+],
+[
+"cobra",
+"Réptil sem patas que rasteja"
+],
+[
+"tartaruga",
+"Casco duro e passo lento"
+],
+[
+"sapo",
+"Anfíbio que pula e coaxa"
+],
+[
+"coelho",
+"Orelhas longas, adora cenoura"
+],
+[
+"raposa",
+"Animal astuto de rabo felpudo"
+],
+[
+"lobo",
+"Uiva para a lua, vive em matilha"
+],
+[
+"golfinho",
+"Mamífero marinho esperto, dá saltos"
+],
+[
+"baleia",
+"Maior animal do planeta, vive no mar"
+],
+[
+"tubarão",
+"Peixe de barbatana temida"
+],
+[
+"polvo",
+"Tem oito tentáculos"
+],
+[
+"borboleta",
+"Inseto colorido que sai do casulo"
+],
+[
+"abelha",
+"Faz mel e ferroa"
+],
+[
+"formiga",
+"Inseto operário que carrega folhas"
+],
+[
+"aranha",
+"Faz teia"
+],
+[
+"coruja",
+"Ave noturna de olhos grandes"
+],
+[
+"águia",
+"Ave de rapina de visão aguçada"
+],
+[
+"papagaio",
+"Ave que imita a fala humana"
+],
+[
+"arara",
+"Ave colorida de bico forte e cauda longa"
+],
+[
+"tucano",
+"Ave de bico enorme e laranja"
+],
+[
+"pinguim",
+"Ave que não voa e vive no gelo"
+],
+[
+"canguru",
+"Pula e leva o filhote na bolsa"
+],
+[
+"camelo",
+"Tem corcovas e vive no deserto"
+],
+[
+"jabuti",
+"Réptil de casco alto que vive em terra"
+],
+[
+"capivara",
+"Maior roedor do mundo"
+],
+[
+"tamanduá",
+"Come formigas com a língua comprida"
+],
+[
+"preguiça",
+"Mamífero lento que vive pendurado"
+]
+],
+"paises": [
+[
+"brasil",
+"País do carnaval e do futebol pentacampeão"
+],
+[
+"argentina",
+"Vizinho de Messi e do tango"
+],
+[
+"uruguai",
+"Pequeno vizinho do sul, de Montevidéu"
+],
+[
+"paraguai",
+"Vizinho sem litoral, capital Assunção"
+],
+[
+"chile",
+"País comprido entre os Andes e o Pacífico"
+],
+[
+"peru",
+"Terra de Machu Picchu"
+],
+[
+"colômbia",
+"País do café, capital Bogotá"
+],
+[
+"equador",
+"Nome de linha imaginária, capital Quito"
+],
+[
+"bolívia",
+"País sem mar, com La Paz e Sucre"
+],
+[
+"venezuela",
+"Vizinho do norte, capital Caracas"
+],
+[
+"méxico",
+"País do taco e dos mariachis"
+],
+[
+"canadá",
+"Vizinho dos EUA, com folha de bordo na bandeira"
+],
+[
+"portugal",
+"Terra de Lisboa e do fado"
+],
+[
+"espanha",
+"País de Madri e da paella"
+],
+[
+"frança",
+"País de Paris e da Torre Eiffel"
+],
+[
+"itália",
+"País da bota, de Roma e da pizza"
+],
+[
+"alemanha",
+"País de Berlim e da cerveja"
+],
+[
+"holanda",
+"País dos moinhos e das tulipas"
+],
+[
+"bélgica",
+"País de Bruxelas, do chocolate e das batatas fritas"
+],
+[
+"croácia",
+"Vice-campeã da Copa de 2018"
+],
+[
+"marrocos",
+"País africano, semifinalista da Copa de 2022"
+],
+[
+"japão",
+"País do sol nascente, de Tóquio"
+],
+[
+"coreia",
+"Península dividida em Norte e Sul"
+],
+[
+"austrália",
+"País-continente dos cangurus"
+],
+[
+"egito",
+"País das pirâmides e do Nilo"
+],
+[
+"nigéria",
+"País mais populoso da África, de Lagos"
+],
+[
+"senegal",
+"País africano, de Dacar"
+],
+[
+"camarões",
+"País africano dos Leões Indomáveis"
+],
+[
+"gana",
+"País africano da Costa do Ouro, capital Accra"
+],
+[
+"suíça",
+"País dos Alpes e dos relógios"
+],
+[
+"polônia",
+"País de Varsóvia e de Lewandowski"
+],
+[
+"dinamarca",
+"País de Copenhague, dos vikings e do Lego"
+],
+[
+"suécia",
+"País de Estocolmo e da Ikea"
+],
+[
+"noruega",
+"País dos fiordes e do sol da meia-noite"
+],
+[
+"rússia",
+"Maior país do mundo, de Moscou"
+],
+[
+"turquia",
+"País entre Europa e Ásia, de Istambul"
+],
+[
+"índia",
+"País do Taj Mahal e de Nova Délhi"
+],
+[
+"china",
+"País da Grande Muralha e de Pequim"
+],
+[
+"cuba",
+"Ilha caribenha de Havana e dos charutos"
+],
+[
+"panamá",
+"País do canal que liga dois oceanos"
+]
+]
+}

@@ -1,0 +1,34 @@
+{
+  "itens": [
+    {
+      "id": "destaque",
+      "nome": "Destaque do dia",
+      "custo": 20,
+      "descricao": "O admin destaca seu nome ou uma mensagem sua no grupo por um dia."
+    },
+    {
+      "id": "emoji",
+      "nome": "Emoji no ranking (7 dias)",
+      "custo": 30,
+      "descricao": "Um emoji combinado com o admin aparece ao lado do seu nome no /ranking por 7 dias."
+    },
+    {
+      "id": "pergunta",
+      "nome": "Fazer a pergunta do dia",
+      "custo": 40,
+      "descricao": "Sua pergunta esportiva entra como pergunta do dia, em data combinada com o admin."
+    },
+    {
+      "id": "titulo",
+      "nome": "Cargo/título personalizado",
+      "custo": 50,
+      "descricao": "Um apelido ou título só seu no grupo, combinado com o admin."
+    },
+    {
+      "id": "desafio",
+      "nome": "Escolher o jogo do desafio",
+      "custo": 80,
+      "descricao": "Você escolhe um jogo para entrar no próximo desafio de palpite."
+    }
+  ]
+}

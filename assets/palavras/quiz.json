@@ -1,0 +1,890 @@
+{
+ "futebol": [
+  {
+   "q": "Qual seleção venceu a Copa do Mundo de 2002?",
+   "a": "Brasil",
+   "o": [
+    "Alemanha",
+    "França",
+    "Itália"
+   ]
+  },
+  {
+   "q": "Qual país sediou a Copa do Mundo de 2014?",
+   "a": "Brasil",
+   "o": [
+    "Alemanha",
+    "Rússia",
+    "África do Sul"
+   ]
+  },
+  {
+   "q": "Quem venceu a Copa do Mundo de 2010?",
+   "a": "Espanha",
+   "o": [
+    "Holanda",
+    "Alemanha",
+    "Brasil"
+   ]
+  },
+  {
+   "q": "Quem venceu a Copa do Mundo de 2018?",
+   "a": "França",
+   "o": [
+    "Croácia",
+    "Bélgica",
+    "Brasil"
+   ]
+  },
+  {
+   "q": "Quem venceu a Copa do Mundo de 2022?",
+   "a": "Argentina",
+   "o": [
+    "França",
+    "Croácia",
+    "Marrocos"
+   ]
+  },
+  {
+   "q": "Em qual país foi a Copa do Mundo de 2022?",
+   "a": "Catar",
+   "o": [
+    "Rússia",
+    "Emirados Árabes",
+    "Arábia Saudita"
+   ]
+  },
+  {
+   "q": "Qual seleção venceu a final da Copa de 1950 no Maracanã?",
+   "a": "Uruguai",
+   "o": [
+    "Brasil",
+    "Itália",
+    "Suécia"
+   ]
+  },
+  {
+   "q": "Qual país sediou a primeira Copa do Mundo, em 1930?",
+   "a": "Uruguai",
+   "o": [
+    "Brasil",
+    "Itália",
+    "França"
+   ]
+  },
+  {
+   "q": "Em que ano o Brasil ganhou sua primeira Copa do Mundo?",
+   "a": "1958",
+   "o": [
+    "1962",
+    "1950",
+    "1970"
+   ]
+  },
+  {
+   "q": "Em qual país foi a Copa do Mundo de 1958?",
+   "a": "Suécia",
+   "o": [
+    "Chile",
+    "Suíça",
+    "Inglaterra"
+   ]
+  },
+  {
+   "q": "Contra quem o Brasil perdeu por 7 a 1 na Copa de 2014?",
+   "a": "Alemanha",
+   "o": [
+    "Holanda",
+    "Argentina",
+    "Espanha"
+   ]
+  },
+  {
+   "q": "Contra quem o Brasil venceu a final da Copa de 2002?",
+   "a": "Alemanha",
+   "o": [
+    "Itália",
+    "França",
+    "Turquia"
+   ]
+  },
+  {
+   "q": "Contra quem o Brasil decidiu nos pênaltis a final da Copa de 1994?",
+   "a": "Itália",
+   "o": [
+    "Holanda",
+    "Suécia",
+    "Argentina"
+   ]
+  },
+  {
+   "q": "Quem venceu a final da Copa de 2014?",
+   "a": "Alemanha",
+   "o": [
+    "Argentina",
+    "Holanda",
+    "Brasil"
+   ]
+  },
+  {
+   "q": "Quais países sediam juntos a Copa do Mundo de 2026?",
+   "a": "EUA, Canadá e México",
+   "o": [
+    "EUA e México",
+    "Canadá e EUA",
+    "México e Colômbia"
+   ]
+  },
+  {
+   "q": "Quantos jogadores cada time tem em campo no início de uma partida?",
+   "a": "11",
+   "o": [
+    "10",
+    "12",
+    "9"
+   ]
+  },
+  {
+   "q": "Qual é o tempo regulamentar de uma partida de futebol?",
+   "a": "90 minutos",
+   "o": [
+    "80 minutos",
+    "100 minutos",
+    "120 minutos"
+   ]
+  },
+  {
+   "q": "A que distância do gol fica a marca do pênalti?",
+   "a": "11 metros",
+   "o": [
+    "9 metros",
+    "12 metros",
+    "16 metros"
+   ]
+  },
+  {
+   "q": "O que acontece com quem leva dois cartões amarelos no mesmo jogo?",
+   "a": "É expulso",
+   "o": [
+    "Paga multa",
+    "Sai substituído",
+    "Nada"
+   ]
+  },
+  {
+   "q": "Qual é o nome completo de Pelé?",
+   "a": "Edson Arantes do Nascimento",
+   "o": [
+    "Edson Arantes da Silva",
+    "Édson Nascimento Pereira",
+    "Arantes Edson Santos"
+   ]
+  },
+  {
+   "q": "Em qual clube brasileiro Pelé ficou famoso?",
+   "a": "Santos",
+   "o": [
+    "Corinthians",
+    "Flamengo",
+    "São Paulo"
+   ]
+  },
+  {
+   "q": "Qual jogador ficou conhecido como \"Fenômeno\"?",
+   "a": "Ronaldo",
+   "o": [
+    "Ronaldinho",
+    "Romário",
+    "Rivaldo"
+   ]
+  },
+  {
+   "q": "Contra qual seleção Maradona fez o gol da \"mão de Deus\", em 1986?",
+   "a": "Inglaterra",
+   "o": [
+    "Alemanha",
+    "Brasil",
+    "Itália"
+   ]
+  },
+  {
+   "q": "De qual país é Cristiano Ronaldo?",
+   "a": "Portugal",
+   "o": [
+    "Espanha",
+    "Brasil",
+    "Itália"
+   ]
+  },
+  {
+   "q": "Em qual clube europeu Ronaldinho Gaúcho brilhou e foi eleito melhor do mundo?",
+   "a": "Barcelona",
+   "o": [
+    "Real Madrid",
+    "Milan",
+    "PSG"
+   ]
+  },
+  {
+   "q": "Em qual cidade fica o estádio do Maracanã?",
+   "a": "Rio de Janeiro",
+   "o": [
+    "São Paulo",
+    "Belo Horizonte",
+    "Brasília"
+   ]
+  },
+  {
+   "q": "A Copa Libertadores é disputada por clubes de qual continente?",
+   "a": "América do Sul",
+   "o": [
+    "Europa",
+    "América do Norte",
+    "África"
+   ]
+  },
+  {
+   "q": "A Champions League é disputada por clubes de qual continente?",
+   "a": "Europa",
+   "o": [
+    "América do Sul",
+    "Ásia",
+    "África"
+   ]
+  },
+  {
+   "q": "O que significa a sigla VAR?",
+   "a": "Árbitro assistente de vídeo",
+   "o": [
+    "Validação automática de regra",
+    "Vídeo de alta resolução",
+    "Verificação de árbitro reserva"
+   ]
+  },
+  {
+   "q": "Qual jogador é chamado de \"Rei do Futebol\"?",
+   "a": "Pelé",
+   "o": [
+    "Maradona",
+    "Zico",
+    "Garrincha"
+   ]
+  },
+  {
+   "q": "Qual craque é o maior ídolo da história do Flamengo?",
+   "a": "Zico",
+   "o": [
+    "Romário",
+    "Adriano",
+    "Bebeto"
+   ]
+  },
+  {
+   "q": "Qual apelido ficou famoso para Garrincha?",
+   "a": "Anjo de Pernas Tortas",
+   "o": [
+    "Galinho de Quintino",
+    "Baixinho",
+    "Imperador"
+   ]
+  },
+  {
+   "q": "Em qual clube Neymar começou a carreira profissional?",
+   "a": "Santos",
+   "o": [
+    "Corinthians",
+    "Flamengo",
+    "Palmeiras"
+   ]
+  }
+ ],
+ "cs2": [
+  {
+   "q": "Quantos jogadores cada time tem em uma partida competitiva de CS2?",
+   "a": "5",
+   "o": [
+    "4",
+    "6",
+    "7"
+   ]
+  },
+  {
+   "q": "Qual lado vence a rodada se a bomba explodir?",
+   "a": "Terroristas (TR)",
+   "o": [
+    "Contra-terroristas (CT)",
+    "Quem tiver mais vivos",
+    "Ninguém"
+   ]
+  },
+  {
+   "q": "Qual é o rifle de sniper mais icônico do jogo?",
+   "a": "AWP",
+   "o": [
+    "SSG 08",
+    "SCAR-20",
+    "G3SG1"
+   ]
+  },
+  {
+   "q": "Qual granada deixa o inimigo cego por alguns segundos?",
+   "a": "Flashbang",
+   "o": [
+    "Smoke",
+    "HE",
+    "Decoy"
+   ]
+  },
+  {
+   "q": "Qual é a versão do coquetel molotov que os CTs compram?",
+   "a": "Incendiária",
+   "o": [
+    "Molotov",
+    "HE",
+    "Decoy"
+   ]
+  },
+  {
+   "q": "Quanto tempo a bomba leva para explodir depois de plantada?",
+   "a": "40 segundos",
+   "o": [
+    "30 segundos",
+    "45 segundos",
+    "60 segundos"
+   ]
+  },
+  {
+   "q": "Quanto tempo leva para desarmar a bomba sem kit?",
+   "a": "10 segundos",
+   "o": [
+    "5 segundos",
+    "7 segundos",
+    "15 segundos"
+   ]
+  },
+  {
+   "q": "Quanto tempo leva para desarmar a bomba com kit?",
+   "a": "5 segundos",
+   "o": [
+    "3 segundos",
+    "7 segundos",
+    "10 segundos"
+   ]
+  },
+  {
+   "q": "Qual mapa é ambientado no Egito antigo?",
+   "a": "Anubis",
+   "o": [
+    "Ancient",
+    "Mirage",
+    "Dust2"
+   ]
+  },
+  {
+   "q": "Em qual mapa fica a famosa \"banana\"?",
+   "a": "Inferno",
+   "o": [
+    "Mirage",
+    "Nuke",
+    "Overpass"
+   ]
+  },
+  {
+   "q": "Qual mapa é uma usina nuclear?",
+   "a": "Nuke",
+   "o": [
+    "Vertigo",
+    "Train",
+    "Ancient"
+   ]
+  },
+  {
+   "q": "Qual mapa tem as áreas Palace, Jungle e Connector?",
+   "a": "Mirage",
+   "o": [
+    "Inferno",
+    "Dust2",
+    "Anubis"
+   ]
+  },
+  {
+   "q": "Qual mapa se passa em um arranha-céu em construção?",
+   "a": "Vertigo",
+   "o": [
+    "Nuke",
+    "Overpass",
+    "Train"
+   ]
+  },
+  {
+   "q": "Qual brasileiro é conhecido como \"O Professor\"?",
+   "a": "FalleN",
+   "o": [
+    "coldzera",
+    "fer",
+    "TACO"
+   ]
+  },
+  {
+   "q": "Qual brasileiro foi eleito o melhor jogador do mundo pela HLTV em 2016 e 2017?",
+   "a": "coldzera",
+   "o": [
+    "FalleN",
+    "fer",
+    "KSCERATO"
+   ]
+  },
+  {
+   "q": "Qual organização brasileira venceu o Major MLG Columbus 2016?",
+   "a": "Luminosity",
+   "o": [
+    "SK Gaming",
+    "FURIA",
+    "Immortals"
+   ]
+  },
+  {
+   "q": "Qual organização venceu o Major ESL One Cologne 2016 com a line brasileira?",
+   "a": "SK Gaming",
+   "o": [
+    "Luminosity",
+    "Fnatic",
+    "Astralis"
+   ]
+  },
+  {
+   "q": "Em qual time o ucraniano s1mple ficou famoso?",
+   "a": "Natus Vincere (NAVI)",
+   "o": [
+    "FaZe",
+    "G2",
+    "Vitality"
+   ]
+  },
+  {
+   "q": "Qual empresa desenvolve o Counter-Strike 2?",
+   "a": "Valve",
+   "o": [
+    "Riot Games",
+    "Blizzard",
+    "Epic Games"
+   ]
+  },
+  {
+   "q": "Em qual motor gráfico o CS2 roda?",
+   "a": "Source 2",
+   "o": [
+    "Source",
+    "Unreal Engine 5",
+    "Unity"
+   ]
+  },
+  {
+   "q": "Em que ano o CS2 foi lançado oficialmente?",
+   "a": "2023",
+   "o": [
+    "2021",
+    "2022",
+    "2024"
+   ]
+  },
+  {
+   "q": "No formato MR12, quantas rodadas um time precisa para vencer no tempo normal?",
+   "a": "13",
+   "o": [
+    "16",
+    "12",
+    "15"
+   ]
+  },
+  {
+   "q": "Qual é o dinheiro máximo que um jogador pode ter no CS2?",
+   "a": "$16.000",
+   "o": [
+    "$10.000",
+    "$20.000",
+    "$12.000"
+   ]
+  },
+  {
+   "q": "Qual é a pistola inicial dos Terroristas?",
+   "a": "Glock-18",
+   "o": [
+    "USP-S",
+    "P250",
+    "Desert Eagle"
+   ]
+  },
+  {
+   "q": "Qual é o rifle clássico dos Terroristas?",
+   "a": "AK-47",
+   "o": [
+    "M4A4",
+    "FAMAS",
+    "AUG"
+   ]
+  },
+  {
+   "q": "Como se chama matar os cinco adversários sozinho na mesma rodada?",
+   "a": "Ace",
+   "o": [
+    "Clutch",
+    "Entry",
+    "Wallbang"
+   ]
+  },
+  {
+   "q": "Como se chama vencer a rodada sozinho contra vários inimigos?",
+   "a": "Clutch",
+   "o": [
+    "Ace",
+    "Eco",
+    "Force"
+   ]
+  },
+  {
+   "q": "Quantos bombsites existem em um mapa de bomba como o Dust2?",
+   "a": "2",
+   "o": [
+    "1",
+    "3",
+    "4"
+   ]
+  },
+  {
+   "q": "Qual animal aparece no logo da FURIA?",
+   "a": "Pantera",
+   "o": [
+    "Lobo",
+    "Águia",
+    "Tigre"
+   ]
+  },
+  {
+   "q": "Qual mapa tem ruínas de templos no meio da selva?",
+   "a": "Ancient",
+   "o": [
+    "Anubis",
+    "Inferno",
+    "Overpass"
+   ]
+  },
+  {
+   "q": "Como se chama o tiro que atravessa uma parede e acerta o inimigo?",
+   "a": "Wallbang",
+   "o": [
+    "Headshot",
+    "Spray",
+    "Peek"
+   ]
+  },
+  {
+   "q": "Qual arma dá a maior recompensa em dinheiro por abate no competitivo?",
+   "a": "Faca",
+   "o": [
+    "AWP",
+    "Shotgun",
+    "Pistola"
+   ]
+  }
+ ],
+ "geral": [
+  {
+   "q": "Qual é a capital do Brasil?",
+   "a": "Brasília",
+   "o": [
+    "Rio de Janeiro",
+    "São Paulo",
+    "Salvador"
+   ]
+  },
+  {
+   "q": "Qual é o maior planeta do Sistema Solar?",
+   "a": "Júpiter",
+   "o": [
+    "Saturno",
+    "Netuno",
+    "Terra"
+   ]
+  },
+  {
+   "q": "Qual é o maior oceano da Terra?",
+   "a": "Pacífico",
+   "o": [
+    "Atlântico",
+    "Índico",
+    "Ártico"
+   ]
+  },
+  {
+   "q": "Quem pintou a Mona Lisa?",
+   "a": "Leonardo da Vinci",
+   "o": [
+    "Michelangelo",
+    "Van Gogh",
+    "Picasso"
+   ]
+  },
+  {
+   "q": "Qual é a fórmula química da água?",
+   "a": "H2O",
+   "o": [
+    "CO2",
+    "O2",
+    "NaCl"
+   ]
+  },
+  {
+   "q": "Quantos lados tem um hexágono?",
+   "a": "6",
+   "o": [
+    "5",
+    "7",
+    "8"
+   ]
+  },
+  {
+   "q": "Qual planeta é conhecido como Planeta Vermelho?",
+   "a": "Marte",
+   "o": [
+    "Vênus",
+    "Júpiter",
+    "Mercúrio"
+   ]
+  },
+  {
+   "q": "Qual é a maior floresta tropical do mundo?",
+   "a": "Amazônia",
+   "o": [
+    "Mata Atlântica",
+    "Floresta do Congo",
+    "Taiga"
+   ]
+  },
+  {
+   "q": "Qual é a moeda do Japão?",
+   "a": "Iene",
+   "o": [
+    "Yuan",
+    "Won",
+    "Dólar"
+   ]
+  },
+  {
+   "q": "Quem escreveu Dom Casmurro?",
+   "a": "Machado de Assis",
+   "o": [
+    "José de Alencar",
+    "Jorge Amado",
+    "Clarice Lispector"
+   ]
+  },
+  {
+   "q": "Em que ano os portugueses chegaram ao Brasil?",
+   "a": "1500",
+   "o": [
+    "1492",
+    "1822",
+    "1550"
+   ]
+  },
+  {
+   "q": "Em que ano foi a Independência do Brasil?",
+   "a": "1822",
+   "o": [
+    "1889",
+    "1500",
+    "1888"
+   ]
+  },
+  {
+   "q": "Qual é o maior rio do mundo em volume de água?",
+   "a": "Amazonas",
+   "o": [
+    "Nilo",
+    "Mississippi",
+    "Yangtzé"
+   ]
+  },
+  {
+   "q": "Quantos dias tem um ano bissexto?",
+   "a": "366",
+   "o": [
+    "365",
+    "364",
+    "360"
+   ]
+  },
+  {
+   "q": "Qual é a capital da Argentina?",
+   "a": "Buenos Aires",
+   "o": [
+    "Montevidéu",
+    "Santiago",
+    "Lima"
+   ]
+  },
+  {
+   "q": "Quem escreveu Os Lusíadas?",
+   "a": "Luís de Camões",
+   "o": [
+    "Fernando Pessoa",
+    "Eça de Queirós",
+    "Machado de Assis"
+   ]
+  },
+  {
+   "q": "Qual planeta fica mais perto do Sol?",
+   "a": "Mercúrio",
+   "o": [
+    "Vênus",
+    "Terra",
+    "Marte"
+   ]
+  },
+  {
+   "q": "Que cor resulta da mistura de azul com amarelo?",
+   "a": "Verde",
+   "o": [
+    "Roxo",
+    "Laranja",
+    "Marrom"
+   ]
+  },
+  {
+   "q": "Qual é a capital de Portugal?",
+   "a": "Lisboa",
+   "o": [
+    "Porto",
+    "Madri",
+    "Coimbra"
+   ]
+  },
+  {
+   "q": "Qual é o maior país do mundo em área?",
+   "a": "Rússia",
+   "o": [
+    "Canadá",
+    "China",
+    "Brasil"
+   ]
+  },
+  {
+   "q": "Quantas teclas tem um piano padrão?",
+   "a": "88",
+   "o": [
+    "76",
+    "61",
+    "100"
+   ]
+  },
+  {
+   "q": "A que temperatura a água ferve ao nível do mar?",
+   "a": "100 °C",
+   "o": [
+    "90 °C",
+    "80 °C",
+    "120 °C"
+   ]
+  },
+  {
+   "q": "Quem formulou a teoria da relatividade?",
+   "a": "Albert Einstein",
+   "o": [
+    "Isaac Newton",
+    "Galileu Galilei",
+    "Nikola Tesla"
+   ]
+  },
+  {
+   "q": "Qual é o maior animal do planeta?",
+   "a": "Baleia-azul",
+   "o": [
+    "Elefante-africano",
+    "Tubarão-baleia",
+    "Girafa"
+   ]
+  },
+  {
+   "q": "Em que continente fica o Egito?",
+   "a": "África",
+   "o": [
+    "Ásia",
+    "Europa",
+    "Oceania"
+   ]
+  },
+  {
+   "q": "Qual é a capital da França?",
+   "a": "Paris",
+   "o": [
+    "Lyon",
+    "Roma",
+    "Bruxelas"
+   ]
+  },
+  {
+   "q": "Quantos jogadores de cada time ficam em quadra no vôlei?",
+   "a": "6",
+   "o": [
+    "5",
+    "7",
+    "4"
+   ]
+  },
+  {
+   "q": "Quantos ossos tem o corpo humano adulto?",
+   "a": "206",
+   "o": [
+    "186",
+    "226",
+    "300"
+   ]
+  },
+  {
+   "q": "Qual é a língua oficial do Brasil?",
+   "a": "Português",
+   "o": [
+    "Espanhol",
+    "Inglês",
+    "Tupi"
+   ]
+  },
+  {
+   "q": "Qual gás as plantas absorvem do ar na fotossíntese?",
+   "a": "Gás carbônico",
+   "o": [
+    "Oxigênio",
+    "Nitrogênio",
+    "Hélio"
+   ]
+  },
+  {
+   "q": "Quantos estados tem o Brasil, sem contar o Distrito Federal?",
+   "a": "26",
+   "o": [
+    "27",
+    "25",
+    "24"
+   ]
+  },
+  {
+   "q": "Qual é a capital do Ceará?",
+   "a": "Fortaleza",
+   "o": [
+    "Recife",
+    "Natal",
+    "São Luís"
+   ]
+  },
+  {
+   "q": "Quantos minutos tem um dia?",
+   "a": "1440",
+   "o": [
+    "1240",
+    "1000",
+    "1600"
+   ]
+  }
+ ]
+}

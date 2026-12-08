@@ -1,0 +1,77 @@
+# ===== Segredos =====
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+instance.env
+.secrets/
+*.key
+*.pem
+*.session
+*.session-journal
+tg_api.json
+tg_code_hash.txt
+
+# ===== Bancos / dados de membros =====
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+data/*
+!data/loja.json
+!data/perguntas.json
+!data/galeria/
+data/galeria/*
+!data/galeria/.gitkeep
+clientes/*/
+!clientes/_template/
+!clientes/restrito/
+clientes/restrito/*
+!clientes/restrito/loja.json
+!clientes/restrito/perguntas.json
+!clientes/restrito/instance.env.example
+!clientes/restrito/galeria/
+clientes/restrito/galeria/*
+!clientes/restrito/galeria/.gitkeep
+
+# ===== Logs, pids, locks, estado =====
+*.log
+*.pid
+*.lock
+*.heartbeat
+listener.heartbeat
+state/
+
+# ===== Backups / snapshots =====
+backup*/
+backups/
+*.bak
+*.enc
+*.pre-*
+deploy/image/seed/*
+!deploy/image/seed/.keep
+deploy/image/app/
+
+# ===== Ambientes / caches =====
+.venv*/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.railway/
+
+# ===== Imagens de marca =====
+identidade/
+
+# ===== SO / editores =====
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

@@ -1,0 +1,241 @@
+[
+  {
+    "id": 1,
+    "pergunta": "Quantos jogadores de cada time ficam em campo numa partida de futebol, incluindo o goleiro?",
+    "respostas": [
+      "11",
+      "onze",
+      "11 jogadores"
+    ]
+  },
+  {
+    "id": 2,
+    "pergunta": "Quantos pontos vale uma cesta de três no basquete?",
+    "respostas": [
+      "3",
+      "tres",
+      "três",
+      "3 pontos"
+    ]
+  },
+  {
+    "id": 3,
+    "pergunta": "Em qual país nasceu a Copa do Mundo de futebol, em 1930?",
+    "respostas": [
+      "uruguai"
+    ]
+  },
+  {
+    "id": 4,
+    "pergunta": "Quantos sets um jogador precisa ganhar para vencer uma partida de tênis em Grand Slam masculino (melhor de 5)?",
+    "respostas": [
+      "3",
+      "tres",
+      "três",
+      "3 sets"
+    ]
+  },
+  {
+    "id": 5,
+    "pergunta": "Qual é o nome do estádio oficial da final da Copa de 2014, no Brasil?",
+    "respostas": [
+      "maracana",
+      "maracanã",
+      "estadio do maracana",
+      "estádio do maracanã"
+    ]
+  },
+  {
+    "id": 6,
+    "pergunta": "Na NBA, quantos jogadores de cada time ficam em quadra ao mesmo tempo?",
+    "respostas": [
+      "5",
+      "cinco"
+    ]
+  },
+  {
+    "id": 7,
+    "pergunta": "Quanto tempo dura cada tempo de uma partida oficial de futebol, sem acréscimos?",
+    "respostas": [
+      "45",
+      "45 minutos",
+      "dois tempos de 45",
+      "45 min"
+    ]
+  },
+  {
+    "id": 8,
+    "pergunta": "Como se chama o torneio sul-americano de clubes mais importante, organizado pela CONMEBOL?",
+    "respostas": [
+      "libertadores",
+      "copa libertadores",
+      "conmebol libertadores"
+    ]
+  },
+  {
+    "id": 9,
+    "pergunta": "No vôlei, quantos pontos (mínimo) são necessários para ganhar um set normal (sets 1 a 4)?",
+    "respostas": [
+      "25",
+      "vinte e cinco"
+    ]
+  },
+  {
+    "id": 10,
+    "pergunta": "Qual país é conhecido como o berço do basquete moderno (onde o esporte foi inventado)?",
+    "respostas": [
+      "estados unidos",
+      "eua",
+      "usa",
+      "united states",
+      "américa",
+      "america"
+    ]
+  },
+  {
+    "id": 11,
+    "pergunta": "No futebol, como se chama a falta cobrada diretamente com a barreira na frente do gol?",
+    "respostas": [
+      "falta",
+      "falta direta",
+      "tiro livre direto",
+      "livre direto",
+      "cobrança de falta"
+    ]
+  },
+  {
+    "id": 12,
+    "pergunta": "Quantos Grand Slams existem no tênis por ano?",
+    "respostas": [
+      "4",
+      "quatro"
+    ]
+  },
+  {
+    "id": 13,
+    "pergunta": "Qual é o nome da liga de futebol da Inglaterra da primeira divisão?",
+    "respostas": [
+      "premier league",
+      "premier",
+      "liga premiere"
+    ]
+  },
+  {
+    "id": 14,
+    "pergunta": "Em uma partida de basquete da NBA, quantos períodos (quartos) tem o tempo regulamentar?",
+    "respostas": [
+      "4",
+      "quatro",
+      "4 quartos",
+      "quatro quartos"
+    ]
+  },
+  {
+    "id": 15,
+    "pergunta": "Qual seleção é a maior campeã da Copa do Mundo de futebol?",
+    "respostas": [
+      "brasil",
+      "seleção brasileira",
+      "selecao brasileira"
+    ]
+  },
+  {
+    "id": 16,
+    "pergunta": "No tênis, como se chama o placar 40 a 40?",
+    "respostas": [
+      "deuce",
+      "iguais",
+      "40 iguais"
+    ]
+  },
+  {
+    "id": 17,
+    "pergunta": "Como se chama a competição europeia de clubes mais prestigiosa da UEFA?",
+    "respostas": [
+      "champions league",
+      "champions",
+      "liga dos campeoes",
+      "liga dos campeões",
+      "uefa champions league"
+    ]
+  },
+  {
+    "id": 18,
+    "pergunta": "No futebol, quantos cartões amarelos levam a uma expulsão (dois amarelos = vermelho)?",
+    "respostas": [
+      "2",
+      "dois",
+      "2 amarelos"
+    ]
+  },
+  {
+    "id": 19,
+    "pergunta": "Qual desses é o campeonato nacional brasileiro da primeira divisão: Série A, NBA ou Wimbledon? (responda o nome)",
+    "respostas": [
+      "serie a",
+      "série a",
+      "brasileirao",
+      "brasileirão",
+      "brasileirao serie a",
+      "brasileirão série a"
+    ]
+  },
+  {
+    "id": 20,
+    "pergunta": "Em que cidade fica a sede do Comitê Olímpico Internacional (resposta mais comum: Lausanne)?",
+    "respostas": [
+      "lausanne",
+      "losanna"
+    ]
+  },
+  {
+    "id": 21,
+    "pergunta": "No futebol americano da NFL, quantos pontos vale um touchdown (sem a conversão)?",
+    "respostas": [
+      "6",
+      "seis",
+      "6 pontos"
+    ]
+  },
+  {
+    "id": 22,
+    "pergunta": "Qual é o nome popular do troféu atual da Copa do Mundo de futebol?",
+    "respostas": [
+      "taça fifa",
+      "taca fifa",
+      "troféu fifa",
+      "trofeu fifa",
+      "fifa world cup trophy",
+      "copa fifa",
+      "taça da copa",
+      "taca da copa",
+      "world cup"
+    ]
+  },
+  {
+    "id": 23,
+    "pergunta": "Quantos meters tem uma piscina olímpica oficial?",
+    "respostas": [
+      "50",
+      "50 metros",
+      "50m"
+    ]
+  },
+  {
+    "id": 24,
+    "pergunta": "No handebol, cada time joga com quantos atletas em quadra?",
+    "respostas": [
+      "7",
+      "sete"
+    ]
+  },
+  {
+    "id": 25,
+    "pergunta": "Qual país sediou os Jogos Olímpicos de 2016?",
+    "respostas": [
+      "brasil",
+      "rio",
+      "rio de janeiro"
+    ]
+  }
+]
