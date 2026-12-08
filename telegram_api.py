@@ -250,6 +250,11 @@ class Telegram:
         file_id: sem file_id/URL válido, não chame este método (cassino.sticker_id devolve "")."""
         return self.call("sendSticker", {"chat_id": chat_id, "sticker": sticker})
 
+    def stop_poll(self, chat_id: int | str, message_id: int) -> dict[str, Any]:
+        """Fecha uma enquete (Bot API stopPoll): ninguém mais vota nela. Falha em silêncio
+        (dry-run ou enquete já fechada/apagada) — quem chama decide se o erro importa."""
+        return self.call("stopPoll", {"chat_id": chat_id, "message_id": message_id})
+
     def send_message(
         self,
         chat_id: int | str,

@@ -1089,6 +1089,11 @@ def post_by_message(conn, chat_id: int, message_id: int) -> sqlite3.Row | None:
     ).fetchone()
 
 
+def close_poll(conn, poll_id: str) -> None:
+    """Marca a enquete como fechada (stopPoll já chamado no Telegram). Não faz commit."""
+    conn.execute("UPDATE polls SET closed=1 WHERE poll_id=?", (str(poll_id),))
+
+
 def save_poll(conn, poll_id: str, chat_id: int, game_key_: str, day: str, question: str,
               options_json: str, message_id: int | None) -> None:
     conn.execute(

@@ -49,13 +49,20 @@ EXTRA_TOGGLES = {"futebol": "⚽ Futebol ao vivo", "blackjack": "🃏 Torneio de
                  "bacbo": "🎲 Bac Bo", "dinamica": "🎁 Realizar dinâmica"}                                               # outros jogos (cassino) dizem se o chat está ocupado   # jogos rápidos novos: tempo único (painel)
 RAPIDOS_SECONDS = 60
 RAPIDOS_PRESETS = (30, 60, 90, 120)
+# ⚡ Desafio relâmpago (ideia dos bots de referência, ex. RanKing @RanKingMyBot): sorteia um
+# rápido, dura só 30 s, e os pontos entram no ranking normal — mesmo teto diário de 20.
+# Sem o secreto: a faixa precisa de 90 s para estreitar. Nada de dinheiro, nada de ficha nova.
+RELAMPAGO_SECONDS = 30
+RELAMPAGO_KINDS = ("numero", "digita", "dado", "vf", "emoji", "parimpar")
 BUTTON_KINDS = ("quiz", "vf", "parimpar")                            # respondem com botões (callback qz|id|opção)
 WORD_KINDS = ("ocultas", "cruzadinha")   # jogos em que se manda a palavra solta no grupo
 CMD_KIND = {"termo": "termo", "palavras": "ocultas", "cruzadinha": "cruzadinha", "quiz": "quiz", "anagrama": "anagrama",
             "forca": "forca", "conta": "conta", "numero": "numero", "digita": "digita", "dado": "dado",
             "vf": "vf", "emoji": "emoji", "parimpar": "parimpar", "secreto": "secreto"}
 GAME_COMMANDS = tuple(CMD_KIND)                # comandos de grupo que começam/encerram rodadas
-TEXT_KINDS = ("quiz", "conta", *RAPIDOS)       # mensagem de texto (sem imagem)
+TEXT_KINDS = ("quiz", "conta", "numero", "dado", "vf", "emoji", "parimpar")  # mensagem de texto (sem imagem)
+# digita e secreto SAÍRAM de TEXT_KINDS: a frase do digita e a barra do secreto agora são
+# imagem (digita_png / secreto_barra_png) — mais legível no celular que texto/code pequeno.
 THEME_KINDS = ("ocultas", "cruzadinha", "anagrama", "forca")
 QUIZ_CATS = {"futebol": "⚽ Futebol", "cs2": "🔫 CS2", "geral": "🧠 Conhecimentos gerais"}
 QUIZ_SECONDS = 30
@@ -213,6 +220,21 @@ def caption_for(kind: str, state: dict[str, Any], *, minutes: int, ended_text: s
             "🟩 letra certa no lugar · 🟨 existe, mas em outro lugar · ⬛ não tem. Acento não importa.\n"
             f"O grupo tem {ROWS} tentativas (máx. {MAX_PER_USER_TERMO} por pessoa) · {n}/{ROWS} usadas · {minutes} min."
         )
+    elif kind == "digita":
+        base = ("⌨️ <b>Quem digita primeiro</b>\n"
+                "Digite exatamente o que está na imagem aqui no grupo. Maiúscula, acento e pontuação não importam. "
+                f"Quem mandar certo primeiro leva! · {minutes} min.")
+    elif kind == "secreto":
+        lines = ["🔐 <b>Número secreto</b>",
+                 f"🎯 Está entre <b>{state['lo']}</b> e <b>{state['hi']}</b>"]
+        last = state.get("last") or []
+        if last:
+            lines.append("Últimos: " + " · ".join(
+                f"{escape(str(name))} {num} {'⬆️ é maior' if d == 'up' else '⬇️ é menor'}"
+                for name, num, d in last[-4:]))
+        lines.append(f"Mande o número aqui no grupo (até {SECRETO_TRIES} palpites por pessoa). "
+                     f"Quem acertar primeiro leva! · {minutes} min.")
+        base = "\n".join(lines)
     elif kind == "cruzadinha":
         return _cruz_caption(state, minutes=minutes, ended_text=ended_text)
     elif kind == "anagrama":
@@ -376,7 +398,8 @@ def _pick_cruzadinha(conn, chat_id: int, theme: str) -> dict[str, Any] | None:
     return {"theme": theme, "words": words, "rows": res[1], "cols": res[2]}
 
 
-def start_game(ctx, chat_id: int, kind: str, uid: int, *, theme: str | None = None, auto: bool = False) -> tuple[bool, str | None]:
+def start_game(ctx, chat_id: int, kind: str, uid: int, *, theme: str | None = None, auto: bool = False,
+               relampago: bool = False) -> tuple[bool, str | None]:
     """Cria a rodada e posta a imagem. Devolve (ok, aviso_para_quem_pediu)."""
     conn, tg = ctx.conn, ctx.tg
     cfg = store.group_config(conn, chat_id)
@@ -396,6 +419,8 @@ def start_game(ctx, chat_id: int, kind: str, uid: int, *, theme: str | None = No
         seconds = rapidos_seconds(cfg)
         if kind == "secreto":
             seconds = max(seconds, SECRETO_MIN_SECONDS)
+    if relampago and kind in RAPIDOS:
+        seconds = RELAMPAGO_SECONDS
     now = _now()
     with chat_lock(chat_id):
         if active_game(conn, chat_id) or any(chk(conn, chat_id) for chk in BUSY_CHECKS):
@@ -430,11 +455,19 @@ def start_game(ctx, chat_id: int, kind: str, uid: int, *, theme: str | None = No
     ctx.cmd_capture_skip = True  # o tabuleiro da rodada nova não entra no slot do comando
     try:
         if kind in TEXT_KINDS:
-            resp = tg.send_message(chat_id, text_for(kind, state, seconds=seconds),
+            text = text_for(kind, state, seconds=seconds)
+            if relampago:
+                text = "⚡ <b>Desafio relâmpago!</b> 30 s — quem acertar primeiro leva os pontos! 🪙\n\n" + text
+            resp = tg.send_message(chat_id, text,
                                    reply_markup=_quiz_keyboard(gid, state) if kind in BUTTON_KINDS else None)
         else:
             png = render(kind, state)
-            resp = tg.send_photo(chat_id, png, caption=caption_for(kind, state, minutes=max(1, seconds // 60)))
+            caption = caption_for(kind, state, minutes=max(1, seconds // 60))
+            if relampago:
+                # o digita é o único kind com imagem no relâmpago; a legenda diria "1 min".
+                caption = ("⚡ <b>Desafio relâmpago!</b> 30 s — quem digitar primeiro leva os pontos! 🪙\n\n"
+                           + caption.replace(" · 1 min.", " · 30 s"))
+            resp = tg.send_photo(chat_id, png, caption=caption)
     finally:
         ctx.cmd_capture_skip = hold
     mid = ((resp or {}).get("result") or {}).get("message_id")
@@ -481,6 +514,11 @@ def render(kind: str, state: dict[str, Any], *, final: str | None = None) -> byt
         if final:
             status = f"Fim da rodada  ·  {done}/{len(cw)} reveladas"
         return img.cruzadinha_png(t.get("nome", ""), cw, int(state["rows"]), int(state["cols"]), status=status, final=bool(final))
+    if kind == "digita":
+        return img.digita_png(state["show"])
+    if kind == "secreto":
+        secret = int(state["secret"]) if final else None
+        return img.secreto_barra_png(int(state["lo"]), int(state["hi"]), secret=secret)
     words = [{"w": w["w"], "d": w["d"], "name": w.get("name"), "missed": bool(w.get("missed"))} for w in state["words"]]
     done = sum(1 for w in words if w["name"])
     status = f"Tema: {t.get('nome', '')}  ·  {done}/{len(words)} reveladas"
@@ -503,6 +541,9 @@ def handle_command(ctx, chat_id: int, user: dict[str, Any], cmd: str, arg: str, 
     cfg = store.group_config(conn, chat_id)
     if cmd == "chute":
         _cmd_chute(ctx, chat_id, user, arg, reply_to)
+        return
+    if cmd == "relampago":
+        _cmd_relampago(ctx, chat_id, user, reply_to, can_manage)
         return
     kind = CMD_KIND.get(cmd, "ocultas")
     why = _disabled_reason(cfg, kind)
@@ -558,6 +599,33 @@ def handle_command(ctx, chat_id: int, user: dict[str, Any], cmd: str, arg: str, 
     ok, msg = start_game(ctx, chat_id, kind, uid, theme=theme)
     if not ok and msg:
         _temp(ctx, chat_id, uid, msg, reply_to)
+
+
+def _cmd_relampago(ctx, chat_id: int, user: dict[str, Any], reply_to: int | None, can_manage) -> None:
+    """⚡ /relampago: sorteia um jogo rápido, dura só 30 s. Mesmas regras de quem pode
+    começar e o mesmo teto diário dos outros jogos — só muda o ritmo (padrão RanKing:
+    desafio relâmpago, mensagem curta, ponto na hora)."""
+    conn, tg = ctx.conn, ctx.tg
+    uid = int(user["id"])
+    cfg = store.group_config(conn, chat_id)
+    kinds = [k for k in RELAMPAGO_KINDS if not _disabled_reason(cfg, k)]
+    random.shuffle(kinds)
+    if not kinds:
+        _temp(ctx, chat_id, uid, "Os jogos rápidos estão desligados neste grupo.", reply_to)
+        return
+    if not ctx.cooldown.ready(chat_id, uid):
+        return  # mesmo anti-spam das brincadeiras: ignora calado
+    quem = cfg.get("palavras_quem") or "admins"
+    for kind in kinds:
+        if quem != "todos" and not can_manage() and not store.tem_permissao(cfg, uid, kind):
+            continue
+        ok, msg = start_game(ctx, chat_id, kind, uid, relampago=True)
+        if ok:
+            return
+        if msg:
+            _temp(ctx, chat_id, uid, msg, reply_to)
+            return
+    _temp(ctx, chat_id, uid, "🔐 Você não tem permissão para ativar este jogo.", reply_to)
 
 
 def _cmd_chute(ctx, chat_id: int, user: dict[str, Any], arg: str, reply_to: int | None) -> None:
@@ -734,7 +802,7 @@ def _try_word(ctx, chat_id: int, user: dict[str, Any], w: str, reply_to: int | N
     if finished:
         finish(ctx, gid, "done", reply_to=reply_to, last_hit=(name, shown))
     else:
-        ctx.tg.send_message(chat_id, f"✅ <b>{escape(name)}</b> acertou: <b>{escape(shown.upper())}</b> ({done}/{total}){pj.plus(got)}",
+        ctx.tg.send_message(chat_id, f"✅ <b>{escape(name)}</b> acertou: <b>{escape(shown.upper())}</b> ({done}/{total}){_pts_txt(ctx.conn, chat_id, uid, got)}",
                             reply_to=reply_to)
     return True
 
@@ -750,6 +818,88 @@ def _award(conn, g, uid: int, game: str, ref: str, points: int) -> int:
     got = pj.award(conn, int(g["chat_id"]), int(uid), game, ref, int(points), pj.day_of(g["started_ts"]))
     conn.commit()
     return got
+
+
+def _pts_txt(conn, chat_id: int, uid: int | None, got: int) -> str:
+    """' (+4 pontos) · saldo 12 pts' — padrão RanKing: nome, ganho e saldo na mesma linha.
+    Vazio quando nada entrou (teto batido, 0 pontos ou sem vencedor)."""
+    if not got or not uid:
+        return ""
+    return f"{pj.plus(got)} · saldo {store.balance(conn, int(chat_id), int(uid))} pts"
+
+
+def _ledger_points_for_round(conn, chat_id: int, kind: str, gid: int) -> dict[int, int]:
+    rows = conn.execute(
+        "SELECT user_id, SUM(points) AS p FROM ledger WHERE chat_id=? AND reason=? AND ref=? GROUP BY user_id",
+        (int(chat_id), pj.REASON_PREFIX + kind, f"r{gid}"),
+    ).fetchall()
+    return {int(r["user_id"]): int(r["p"] or 0) for r in rows}
+
+
+def _podio_rows(conn, g, state: dict[str, Any]) -> list[dict[str, Any]] | None:
+    """Linhas do pódio de fim de rodada (quiz/VF/ocultas/cruzadinha) ou None se ninguém pontuou."""
+    kind = g["kind"]
+    if kind in ("quiz", "vf"):
+        right = sorted(((float(a.get("t", 0)), int(u), a.get("name") or "?") for u, a in (state.get("answers") or {}).items()
+                        if int(a.get("o", -1)) == int(state.get("correct", -2))))
+        if not right:
+            return None
+        pts = _ledger_points_for_round(conn, int(g["chat_id"]), kind, int(g["id"]))
+        return [{"name": name, "detail": "resposta certa", "pts": pts.get(uid, 0)}
+                for _, uid, name in right[:8]]
+    if kind in WORD_KINDS:
+        counts: dict[str, int] = {}
+        by_uid: dict[str, int] = {}
+        for w in state.get("words") or []:
+            if w.get("by"):
+                counts[w["name"]] = counts.get(w["name"], 0) + 1
+                by_uid[w["name"]] = int(w["by"])
+        if not counts:
+            return None
+        pts = _round_points(conn, int(g["chat_id"]), kind, int(g["id"]))
+        return [{"name": name, "detail": f"{c} palavra{'s' if c != 1 else ''}", "pts": pts.get(by_uid.get(name, 0), 0)}
+                for name, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))[:8]]
+    return None
+
+
+def _resultado_card(g, state: dict[str, Any]) -> tuple[str, str, str | None] | None:
+    """(título, número em destaque, vencedor) do card de resultado (numero/dado/secreto) ou None."""
+    kind = g["kind"]
+    if kind == "numero":
+        res = jx.numero_result(state)
+        if not res:
+            return None
+        return ("ADIVINHE O NÚMERO", str(state["secret"]), res["name"])
+    if kind == "dado":
+        res = jx.dado_result(state)
+        if not res:
+            return None
+        return ("DUELO DE DADOS", str(res["v"]), res["name"])
+    if kind == "secreto":
+        w = state.get("winner") or {}
+        return ("NÚMERO SECRETO", str(state["secret"]), w.get("name"))
+    return None
+
+
+def _send_end_photo(ctx, chat_id: int, g, state: dict[str, Any]) -> int | None:
+    """Foto de fim de rodada (pódio ou card de resultado). Devolve o message_id ou None.
+
+    Só um complemento do resumo em texto — quem chama trata a falha (nunca quebra o fim)."""
+    kind = g["kind"]
+    if kind in ("quiz", "vf") or kind in WORD_KINDS:
+        rows = _podio_rows(ctx.conn, g, state)
+        if not rows:
+            return None
+        title = {"quiz": "PÓDIO — QUIZ", "vf": "PÓDIO — VERDADEIRO OU FALSO",
+                 "ocultas": "PÓDIO — PALAVRAS ESCONDIDAS", "cruzadinha": "PÓDIO — CRUZADINHA"}.get(kind, "PÓDIO")
+        resp = ctx.tg.send_photo(chat_id, img.podio_png(title, rows), caption=f"🏆 {title}")
+        return ((resp or {}).get("result") or {}).get("message_id")
+    card = _resultado_card(g, state)
+    if card:
+        title, big, winner = card
+        resp = ctx.tg.send_photo(chat_id, img.resultado_png(title, big, winner=winner), caption=f"🏁 {title}")
+        return ((resp or {}).get("result") or {}).get("message_id")
+    return None
 
 
 def finish(ctx, gid: int, status: str, *, reply_to: int | None = None, reason: str = "",
@@ -786,7 +936,7 @@ def finish(ctx, gid: int, status: str, *, reply_to: int | None = None, reason: s
             pts = v["termo"] + (v["termo_bonus"] if n <= 3 else 0) if v["termo"] else 0
             got = _award(conn, g, state["winner"]["uid"], "termo", f"r{gid}", pts)
             ended = (f"🎉 <b>{escape(state['winner']['name'])}</b> acertou! A palavra era <b>{word}</b> "
-                     f"({n} tentativa{'s' if n != 1 else ''}){pj.plus(got)}.")
+                     f"({n} tentativa{'s' if n != 1 else ''}){_pts_txt(conn, chat_id, state['winner']['uid'], got)}.")
         elif final_status == "lost":
             ended = f"😬 Acabaram as tentativas! A palavra era <b>{word}</b>."
         elif reason == "stop":
@@ -799,13 +949,20 @@ def finish(ctx, gid: int, status: str, *, reply_to: int | None = None, reason: s
         ended = _quick_ended(conn, g, state, final_status, reason, v)
     hold = getattr(ctx, "cmd_capture_skip", False)
     ctx.cmd_capture_skip = True  # resumo vai para o slot game:{kind}, não para o comando
+    pmid = None
     try:
         resp = tg.send_message(chat_id, ended, reply_to=reply_to if final_status in {"won", "done"} else (
             int(g["message_id"]) if kind in TEXT_KINDS and g["message_id"] else None))
+        # Foto de fim de rodada (pódio ou card de resultado): só um complemento do resumo —
+        # falha de imagem nunca quebra o fim da rodada.
+        try:
+            pmid = _send_end_photo(ctx, chat_id, g, state)
+        except Exception as exc:  # noqa: BLE001
+            eprint(f"palavras: imagem de fim de rodada falhou: {type(exc).__name__}: {exc}")
     finally:
         ctx.cmd_capture_skip = hold
     smid = ((resp or {}).get("result") or {}).get("message_id")
-    bots = ([int(g["message_id"])] if g["message_id"] else []) + ([int(smid)] if smid else [])
+    bots = ([int(g["message_id"])] if g["message_id"] else []) + ([int(smid)] if smid else []) + ([int(pmid)] if pmid else [])
     cmd_msgs.record_game_end(ctx, chat_id, kind, bots)
     # tabuleiro + resumo: só depois que a rodada acaba
     cmd_msgs.schedule_replies(ctx, chat_id, bots)
@@ -874,16 +1031,6 @@ def _flush_locked(ctx, gid: int, *, final: str | None, caption: str | None, forc
     conn, tg = ctx.conn, ctx.tg
     g = _row(conn, gid)
     chat_id = int(g["chat_id"])
-    if g["kind"] == "secreto" and g["status"] == "active" and not final:   # faixa atual: edita o texto
-        with chat_lock(chat_id):
-            g = _row(conn, gid)
-            st, rev = _state(g), int(g["rev"])
-        secs = int(round(float(g["ends_ts"]) - float(g["started_ts"])))
-        resp = tg.edit_message_text(chat_id, int(g["message_id"]), text_for("secreto", st, seconds=secs))
-        with chat_lock(chat_id):
-            conn.execute("UPDATE palavras_games SET shown_rev=?, edited_ts=? WHERE id=?", (rev, _now(), gid))
-            conn.commit()
-        return bool((resp or {}).get("ok", True))
     if g["kind"] in TEXT_KINDS:          # quiz/conta: texto, sem imagem para trocar
         with chat_lock(chat_id):
             conn.execute("UPDATE palavras_games SET shown_rev=rev WHERE id=?", (gid,))
@@ -923,24 +1070,38 @@ def tick(ctx) -> None:
         return
     conn = ctx.conn
     now = _now()
+    # B1: o encerramento por tempo NÃO depende de fails — a rodada travava para sempre após
+    # 5 falhas de edição (o SELECT com fails<5 deixava de ver a rodada e o start_game
+    # respondia "Já tem uma rodada rolando" até um admin dar /jogo parar). Só a edição em
+    # lote continua filtrando fails<5.
+    for r in conn.execute(
+        "SELECT id FROM palavras_games WHERE status='active' AND ends_ts<=?", (now,)
+    ).fetchall():
+        try:
+            finish(ctx, int(r["id"]), "timeout")
+        except Exception as exc:  # noqa: BLE001
+            eprint(f"palavras tick: {exc}")
     rows = conn.execute(
         "SELECT id, chat_id, rev, shown_rev, edited_ts, ends_ts FROM palavras_games WHERE status='active' AND fails<5"
     ).fetchall()
     for r in rows:
         try:
-            if now >= float(r["ends_ts"]):
-                finish(ctx, int(r["id"]), "timeout")
-            elif int(r["rev"]) > int(r["shown_rev"]) and now - float(r["edited_ts"] or 0) >= EDIT_EVERY:
+            if int(r["rev"]) > int(r["shown_rev"]) and now - float(r["edited_ts"] or 0) >= EDIT_EVERY:
                 _flush(ctx, int(r["id"]))
         except Exception as exc:  # noqa: BLE001
             eprint(f"palavras tick: {exc}")
     # rodadas encerradas que ainda não tiveram a imagem final aceita pelo Telegram
     for r in conn.execute(
-        "SELECT id, status FROM palavras_games WHERE status IN ('won','lost','done','timeout') AND rev>shown_rev AND fails<5 AND edited_ts<=?",
+        "SELECT id, status, fails FROM palavras_games WHERE status IN ('won','lost','done','timeout') AND rev>shown_rev AND edited_ts<=?",
         (now - EDIT_EVERY,),
     ).fetchall():
         try:
-            _flush(ctx, int(r["id"]), final=r["status"])
+            if int(r["fails"]) >= 5:
+                # imagem final nunca foi aceita: desiste (a rodada já encerrou; não bloqueia nada)
+                conn.execute("UPDATE palavras_games SET shown_rev=rev WHERE id=?", (int(r["id"]),))
+                conn.commit()
+            else:
+                _flush(ctx, int(r["id"]), final=r["status"])
         except Exception as exc:  # noqa: BLE001
             eprint(f"palavras tick (final): {exc}")
     if time.monotonic() - _auto_last["t"] >= AUTO_CHECK_EVERY:
@@ -1346,8 +1507,8 @@ def _rapido_text(kind: str, state: dict[str, Any], *, seconds: int | None, final
         if last:
             lines.append("Últimos: " + " · ".join(f"{escape(str(n))} {g} {'⬆️ é maior' if d == 'up' else '⬇️ é menor'}"
                                                    for n, g, d in last[-4:]))
-        lines += ["", f"Mande o número aqui no grupo (até {SECRETO_TRIES} palpites por pessoa). "
-                      f"Eu atualizo a faixa nesta mensagem. Quem acertar primeiro leva! ⏱️ {seconds or SECRETO_MIN_SECONDS}s"]
+        lines += ["", f"Mande o número (até {SECRETO_TRIES} palpites por pessoa). A faixa fecha aqui. "
+                      f"⏱️ {seconds or SECRETO_MIN_SECONDS}s"]
         return "\n".join(lines)
     if kind == "numero":
         lines = [f"🔢 <b>Adivinhe o número</b>", "",
@@ -1355,9 +1516,9 @@ def _rapido_text(kind: str, state: dict[str, Any], *, seconds: int | None, final
         if final:
             lines += ["", f"O número era <b>{state['secret']}</b>."]
         else:
-            lines += ["", "Mande só o número aqui no grupo. <b>Um palpite por pessoa</b> e cada número só pode ser escolhido uma vez.",
-                      "Quem acertar ganha na hora; se ninguém acertar, vence quem chegar mais perto "
-                      f"(empate: quem respondeu primeiro). ⏱️ {s}s"]
+            lines += ["", "Mande só o número (1 por pessoa, sem repetir). Acertou, ganha na hora; "
+                         "senão vence quem chegar mais perto. "
+                         f"⏱️ {s}s"]
         return "\n".join(lines)
     if kind == "digita":
         lines = ["⌨️ <b>Quem digita primeiro</b>", "",
@@ -1696,14 +1857,17 @@ def _rapido_ended(conn, g, state: dict[str, Any], status: str, reason: str, v: d
         pts = v["numero_exato"] if res["exact"] else (v["numero"] if res["players"] >= 2 else 0)
         got = _award(conn, g, res["uid"], "numero", ref, pts)
         if res["exact"]:
-            head_w = f"🎯 <b>{escape(res['name'])}</b> acertou na mosca!{pj.plus(got)}"
+            head_w = f"🎯 <b>{escape(res['name'])}</b> acertou na mosca!{_pts_txt(conn, int(g['chat_id']), res['uid'], got)}"
         else:
             head_w = (f"{_stopped(reason)} Ninguém acertou.\n🏆 <b>{escape(res['name'])}</b> chegou mais perto com "
-                      f"<b>{res['n']}</b> (a {res['dist']} de distância){pj.plus(got)}")
+                      f"<b>{res['n']}</b> (a {res['dist']} de distância){_pts_txt(conn, int(g['chat_id']), res['uid'], got)}")
             if res["players"] < 2:
                 head_w += "\nPara valer pontos é preciso pelo menos 2 jogadores."
         lista = sorted(((int(x["n"]), x.get("name") or "?") for x in (state.get("guesses") or {}).values()))
-        extra = ", ".join(f"{escape(n)} {num}" for num, n in lista[:20])
+        shown = lista[:10]
+        extra = ", ".join(f"{escape(n)} {num}" for num, n in shown)
+        if len(lista) > 10:
+            extra += f" e mais {len(lista) - 10}"
         return f"{head}\n{head_w}" + (f"\nPalpites: {extra}" if extra else "")
     if kind == "dado":
         res = jx.dado_result(state)
@@ -1713,8 +1877,11 @@ def _rapido_ended(conn, g, state: dict[str, Any], status: str, reason: str, v: d
         pts = v["dado"] if res["players"] >= 2 else 0
         got = _award(conn, g, res["uid"], "dado", ref, pts)
         rolls = sorted(((-int(r["v"]), float(r.get("t", 0)), r.get("name") or "?") for r in state["rolls"].values()))
-        lista = ", ".join(f"{escape(n)} {-neg}" for neg, _, n in rolls[:20])
-        out = f"{em} <b>{escape(res['name'])}</b> venceu com <b>{res['v']}</b>!{pj.plus(got)}\nLançamentos: {lista}"
+        shown = rolls[:10]
+        lista = ", ".join(f"{escape(n)} {-neg}" for neg, _, n in shown)
+        if len(rolls) > 10:
+            lista += f" e mais {len(rolls) - 10}"
+        out = f"{em} <b>{escape(res['name'])}</b> venceu com <b>{res['v']}</b>!{_pts_txt(conn, int(g['chat_id']), res['uid'], got)}\nLançamentos: {lista}"
         if res["players"] < 2:
             out += "\nPara valer pontos é preciso pelo menos 2 jogadores."
         return out
@@ -1742,15 +1909,15 @@ def _rapido_ended(conn, g, state: dict[str, Any], status: str, reason: str, v: d
     got = _award(conn, g, w["uid"], kind, ref, v[kind]) if status == "won" and w.get("uid") else 0
     if kind == "secreto":
         if status == "won":
-            return f"🔐 <b>{escape(w['name'])}</b> descobriu o número secreto: <b>{state['secret']}</b>!{pj.plus(got)}"
+            return f"🔐 <b>{escape(w['name'])}</b> descobriu o número secreto: <b>{state['secret']}</b>!{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
         return f"{_stopped(reason)} O número secreto era <b>{state['secret']}</b>."
     if kind == "digita":
         if status == "won":
-            return f"⌨️ <b>{escape(w['name'])}</b> digitou primeiro!{pj.plus(got)}"
+            return f"⌨️ <b>{escape(w['name'])}</b> digitou primeiro!{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
         return f"{_stopped(reason)} Ninguém digitou: <code>{escape(state['show'])}</code>"
     # emoji
     if status == "won":
-        return f"😎 <b>{escape(w['name'])}</b> acertou: {state['e']} = <b>{escape(state['d'])}</b>{pj.plus(got)}"
+        return f"😎 <b>{escape(w['name'])}</b> acertou: {state['e']} = <b>{escape(state['d'])}</b>{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
     return f"{_stopped(reason)} Era <b>{escape(state['d'])}</b> ({state['e']})."
 
 
@@ -1776,15 +1943,15 @@ def _quick_ended(conn, g, state: dict[str, Any], status: str, reason: str, v: di
     got = _award(conn, g, w["uid"], kind, f"r{gid}", v[kind]) if status == "won" and w.get("uid") else 0
     if kind == "conta":
         if status == "won":
-            return f"🧮 <b>{escape(w['name'])}</b> acertou! {escape(state['expr'])} = <b>{state['ans']}</b>{pj.plus(got)}"
+            return f"🧮 <b>{escape(w['name'])}</b> acertou! {escape(state['expr'])} = <b>{state['ans']}</b>{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
         return f"{'🛑 Encerrada' if reason == 'stop' else '⏰ Ninguém acertou'}: {escape(state['expr'])} = <b>{state['ans']}</b>"
     word = escape(state["d"].upper())
     if kind == "anagrama":
         if status == "won":
-            return f"🔀 <b>{escape(w['name'])}</b> desembaralhou: <b>{word}</b>{pj.plus(got)}"
+            return f"🔀 <b>{escape(w['name'])}</b> desembaralhou: <b>{word}</b>{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
         return f"{'🛑 Rodada encerrada' if reason == 'stop' else '⏰ Tempo esgotado'}! A palavra era <b>{word}</b>."
     if status == "won":
-        return f"🪢 <b>{escape(w['name'])}</b> completou a forca: <b>{word}</b>{pj.plus(got)}"
+        return f"🪢 <b>{escape(w['name'])}</b> completou a forca: <b>{word}</b>{_pts_txt(conn, int(g['chat_id']), w.get('uid'), got)}"
     if status == "lost":
         return f"💀 Enforcado! A palavra era <b>{word}</b>."
     return f"{'🛑 Rodada encerrada' if reason == 'stop' else '⏰ Tempo esgotado'}! A palavra era <b>{word}</b>."

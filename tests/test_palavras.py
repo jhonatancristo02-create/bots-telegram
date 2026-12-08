@@ -19,6 +19,7 @@ import bot  # noqa: E402
 import palavras  # noqa: E402
 import palavras_img as img  # noqa: E402
 import painel  # noqa: E402
+import pontos_jogos as pj  # noqa: E402
 import store  # noqa: E402
 from jogos import TZ  # noqa: E402
 from tests.test_bot import (  # noqa: E402
@@ -158,6 +159,26 @@ class TestImages(unittest.TestCase):
         self.assertEqual(img.safe_name("Ana 🔥"), "Ana")
         self.assertEqual(img.safe_name("🔥🔥"), "jogador")
         self.assertTrue(img.safe_name("Fulano de Tal Muito Longo").endswith("…"))
+
+    def test_podio_png(self):
+        rows = [{"name": "Ana", "detail": "3 palavras", "pts": 3},
+                {"name": "Bruno", "detail": "2 palavras", "pts": 2}]
+        b = img.podio_png("PÓDIO — PALAVRAS ESCONDIDAS", rows)
+        self.assertTrue(b.startswith(PNG))
+        self.assertGreater(len(b), 5000)
+
+    def test_resultado_png(self):
+        b = img.resultado_png("ADIVINHE O NÚMERO", "42", winner="Bruno")
+        self.assertTrue(b.startswith(PNG))
+        self.assertGreater(len(b), 5000)
+
+    def test_digita_png(self):
+        self.assertTrue(img.digita_png("o rato roeu a roupa").startswith(PNG))
+        self.assertTrue(img.digita_png("ABC123").startswith(PNG))
+
+    def test_secreto_barra_png(self):
+        self.assertTrue(img.secreto_barra_png(10, 90, secret=None).startswith(PNG))
+        self.assertTrue(img.secreto_barra_png(40, 45, secret=42).startswith(PNG))
 
 
 class TestTermo(PBase):
@@ -673,6 +694,127 @@ class TestDefaults(unittest.TestCase):
         self.assertTrue({"termo", "palavras"} <= cmds)
         self.assertIn("chute", bot.GROUP_COMMANDS)
         self.assertIn("chute", bot.COOLDOWN_EXEMPT)
+
+
+class TestTick(PBase):
+    def test_round_with_five_edit_fails_still_ends_on_time(self):
+        # B1: rodada com fails=5 travava para sempre (o SELECT do tick filtrava fails<5).
+        self.start_termo()
+        g = self.game()
+        self.conn.execute("UPDATE palavras_games SET fails=5 WHERE id=?", (g["id"],))
+        self.conn.commit()
+        self.clock.t = float(g["ends_ts"]) + 1
+        palavras.tick(self.ctx)
+        self.assertIsNone(self.game())
+        self.assertTrue(any("Tempo esgotado" in t for t in self.sent_texts()))
+
+
+class TestDigitaImagem(PBase):
+    def test_start_posts_photo_without_phrase_in_caption(self):
+        # A frase do digita agora é imagem (mais legível); a legenda não entrega a frase.
+        self.feed(msg(GROUP_B, CAIO, "/digita", mid=100))
+        g = self.game()
+        self.assertEqual(g["kind"], "digita")
+        ph = self.photos()
+        self.assertEqual(len(ph), 1)
+        show = json.loads(g["state"])["show"]
+        self.assertNotIn(show, ph[0]["params"].get("caption") or "")
+
+
+class TestSecretoImagem(PBase):
+    def test_start_posts_bar_photo_and_guess_edits_media(self):
+        # A faixa do secreto agora é imagem (barra 1–250); o palpite re-renderiza a barra.
+        self.feed(msg(GROUP_B, CAIO, "/secreto", mid=100))
+        g = self.game()
+        self.assertEqual(g["kind"], "secreto")
+        self.assertEqual(len(self.photos()), 1)
+        st = json.loads(g["state"])
+        st["secret"] = 123
+        palavras._save(self.conn, int(g["id"]), st)
+        self.feed(msg(GROUP_B, ALICE, "100", mid=200))
+        self.clock.t += palavras.EDIT_EVERY + 1
+        palavras.tick(self.ctx)
+        self.assertTrue(any(a["method"] == "editMessageMedia" for a in self.tg.actions))
+
+
+class TestPodioFimDeRodada(PBase):
+    def test_ocultas_finish_posts_podium_photo(self):
+        self.feed(msg(GROUP_B, CAIO, "/palavras futebol", mid=100))
+        self.assertIsNotNone(self.game())
+        target = [w["d"] for w in json.loads(self.game()["state"])["words"]][0]
+        self.feed(msg(GROUP_B, ALICE, target.upper(), mid=200))
+        palavras.finish(self.ctx, int(self.game()["id"]), "timeout", reason="stop")
+        caps = [p["params"].get("caption") or "" for p in self.photos()]
+        self.assertTrue(any("PÓDIO — PALAVRAS ESCONDIDAS" in c for c in caps))
+
+
+class TestNumeroCard(PBase):
+    def test_exact_win_posts_result_card(self):
+        self.feed(msg(GROUP_B, CAIO, "/numero", mid=100))
+        g = self.game()
+        st = json.loads(g["state"])
+        st["secret"] = 42
+        palavras._save(self.conn, int(g["id"]), st)
+        self.feed(msg(GROUP_B, ALICE, "10", mid=200))
+        self.tg.clear()
+        self.feed(msg(GROUP_B, BRUNO, "42", mid=201))
+        self.assertIsNone(self.game())
+        caps = [p["params"].get("caption") or "" for p in self.photos()]
+        self.assertTrue(any("ADIVINHE O NÚMERO" in c for c in caps))
+
+
+class TestRelampago(PBase):
+    def _start_relampago(self, user=CAIO):
+        orig = palavras.random.shuffle
+        palavras.random.shuffle = lambda x: None  # sorteio determinístico: 1º kind da lista
+        try:
+            self.feed(msg(GROUP_B, user, "/relampago", mid=100))
+        finally:
+            palavras.random.shuffle = orig
+
+    def test_relampago_starts_a_rapid_with_30s_and_banner(self):
+        self._start_relampago()
+        g = self.game()
+        self.assertIsNotNone(g)
+        self.assertIn(g["kind"], palavras.RELAMPAGO_KINDS)
+        self.assertAlmostEqual(g["ends_ts"] - g["started_ts"], 30)
+        texts = self.sent_texts() + [p["params"].get("caption") or "" for p in self.photos()]
+        self.assertTrue(any("Desafio relâmpago" in t for t in texts))
+        self.assertTrue(any("30 s" in t for t in texts))
+
+    def test_relampago_needs_permission_like_other_games(self):
+        # ALICE não é admin nem tem permissão (palavras_quem padrão é admins).
+        self._start_relampago(user=ALICE)
+        self.assertIsNone(self.game())
+
+    def test_relampago_win_awards_through_normal_ledger(self):
+        # Pontos do relâmpago entram no ranking normal — sem moeda nova, sem dinheiro.
+        self._start_relampago()
+        g = self.game()
+        self.assertEqual(g["kind"], "numero")
+        st = json.loads(g["state"])
+        st["secret"] = 42
+        palavras._save(self.conn, int(g["id"]), st)
+        self.feed(msg(GROUP_B, ALICE, "10", mid=200))
+        self.feed(msg(GROUP_B, BRUNO, "42", mid=201))
+        self.assertIsNone(self.game())
+        self.assertEqual(store.balance(self.conn, GROUP_B, BRUNO["id"]), 4)
+
+    def test_relampago_win_respects_daily_cap(self):
+        # Teto diário de 20 vale para o relâmpago também.
+        self._start_relampago()
+        g = self.game()
+        self.assertEqual(g["kind"], "numero")
+        day = pj.day_of(g["started_ts"])
+        pj.award(self.conn, GROUP_B, BRUNO["id"], "termo", "r-cap", 20, day)
+        self.conn.commit()
+        st = json.loads(g["state"])
+        st["secret"] = 42
+        palavras._save(self.conn, int(g["id"]), st)
+        self.feed(msg(GROUP_B, ALICE, "10", mid=200))
+        self.feed(msg(GROUP_B, BRUNO, "42", mid=201))
+        self.assertIsNone(self.game())
+        self.assertEqual(store.balance(self.conn, GROUP_B, BRUNO["id"]), 20)
 
 
 if __name__ == "__main__":
