@@ -191,6 +191,8 @@ def cells_of(p: Placed) -> list[tuple[int, int]]:
 
 def validar(placed: list[Placed]) -> list[str]:
     """Lista de problemas (vazia = grade válida). Confere conflitos de letra e que toda sequência de 2+ letras na grade é uma palavra."""
+    if not placed:
+        return ["grade vazia"]
     errs: list[str] = []
     cellmap: dict[tuple[int, int], str] = {}
     for p in placed:

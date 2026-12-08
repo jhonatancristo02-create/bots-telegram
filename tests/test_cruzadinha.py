@@ -101,6 +101,10 @@ class TestGerador(unittest.TestCase):
         loose = [{"w": "gol", "r": 0, "c": 0, "dir": "h"}, {"w": "bola", "r": 5, "c": 5, "dir": "h"}]
         self.assertTrue(any("conexa" in e for e in cz.validar(loose)))
 
+    def test_validar_empty_list_does_not_crash(self):
+        # Auditoria 08/12: validar([]) quebrava com ValueError (max() de sequência vazia).
+        self.assertTrue(cz.validar([]))
+
     def test_numbering_shares_start_cell(self):
         placed = [{"w": "gol", "r": 0, "c": 0, "dir": "h"}, {"w": "gato", "r": 0, "c": 0, "dir": "v"},
                   {"w": "oca", "r": 0, "c": 1, "dir": "v"}]

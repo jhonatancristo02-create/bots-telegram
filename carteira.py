@@ -143,6 +143,9 @@ def num(text: str) -> float | None:
         return None
     if "," in t and "." in t:
         t = t.replace(".", "").replace(",", ".")
+    elif "," not in t and re.fullmatch(r"\d{1,3}(\.\d{3})+", t):
+        # "1.000" em pt-BR é mil, não 1,0 (o "." é separador de milhar).
+        t = t.replace(".", "")
     else:
         t = t.replace(",", ".")
     try:
