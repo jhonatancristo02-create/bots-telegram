@@ -9,12 +9,13 @@ Tema escuro, fonte DejaVu Sans Bold (assets/fonts, licença livre). Retorna byte
 from __future__ import annotations
 
 import io
+import math
 import unicodedata
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 FONT_PATH = ASSETS / "fonts" / "DejaVuSans-Bold.ttf"
@@ -75,6 +76,100 @@ def _header(d: ImageDraw.ImageDraw, width: int, title: str, subtitle: str) -> in
     d.text((width / 2, 94), subtitle, font=font(21), fill=MUTED, anchor="mm")
     d.line((60, 124, width - 60, 124), fill=EMPTY_LINE, width=2)
     return 148
+
+
+# ---------------------------------------------------------------------------
+# Tema quente / natural — só para as imagens novas (pódio, resultado, digita,
+# secreto e as do cassino). Os tabuleiros antigos continuam no tema frio acima.
+# ---------------------------------------------------------------------------
+
+WARM_BG = (26, 23, 20)
+WARM_PANEL = (45, 39, 32)
+WARM_PANEL_SOFT = (58, 49, 38)
+CREAM = (250, 243, 230)
+WARM_MUTED = (182, 168, 148)
+GOLD = (216, 178, 90)
+GOLD_DEEP = (188, 146, 58)
+CHAMP_BG = (66, 51, 29)
+AMBER = (211, 152, 88)
+TERRA = (206, 122, 82)
+FELT = (27, 70, 52)
+FELT_LINE = (54, 106, 82)
+FELT_SUB = (178, 205, 190)
+
+
+def _soft_shadow(img: Image.Image, box, radius: int = 28, blur: int = 12, dy: int = 6,
+                 alpha: int = 130) -> None:
+    """Sombra suave atrás de um cartão (a imagem-base precisa ser RGBA)."""
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer)
+    x0, y0, x1, y1 = box
+    ld.rounded_rectangle((x0, y0 + dy, x1, y1 + dy), radius=radius, fill=(0, 0, 0, alpha))
+    layer = layer.filter(ImageFilter.GaussianBlur(blur))
+    img.alpha_composite(layer)
+
+
+def _warm_header(d: ImageDraw.ImageDraw, width: int, title: str, subtitle: str,
+                 sub_fill=WARM_MUTED) -> int:
+    """Cabeçalho editorial: título creme, subtítulo suave e um filete dourado curto
+    no lugar da linha dura de ponta a ponta."""
+    d.text((width / 2, 48), title, font=font(36), fill=CREAM, anchor="mm")
+    if subtitle:
+        d.text((width / 2, 90), subtitle, font=font(20), fill=sub_fill, anchor="mm")
+    d.rounded_rectangle((width / 2 - 60, 116, width / 2 + 60, 122), radius=3, fill=GOLD)
+    return 148
+
+
+def _medal(d: ImageDraw.ImageDraw, x: int, y: int, rank: int, r: int = 30) -> None:
+    """Medalha com anel dourado para o campeão."""
+    fill = MEDAL_FILL.get(rank, WARM_PANEL)
+    if rank == 1:
+        d.ellipse((x - r - 5, y - r - 5, x + r + 5, y + r + 5), outline=GOLD, width=3)
+    d.ellipse((x - r, y - r, x + r, y + r), fill=fill)
+    d.text((x, y + 1), str(rank), font=font(30), fill=(26, 23, 20), anchor="mm")
+
+
+def _star(d: ImageDraw.ImageDraw, cx: float, cy: float, r: float, fill=GOLD) -> None:
+    pts = []
+    for i in range(10):
+        ang = -math.pi / 2 + i * math.pi / 5
+        rr = r if i % 2 == 0 else r * 0.45
+        pts.append((cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
+    d.polygon(pts, fill=fill)
+
+
+def _pill(d: ImageDraw.ImageDraw, cx: float, cy: float, text: str, size: int = 26,
+          fill=WARM_PANEL_SOFT, outline=None, text_fill=CREAM) -> None:
+    w = d.textlength(text, font=font(size)) + 30
+    box = (cx - w / 2, cy - 18, cx + w / 2, cy + 18)
+    d.rounded_rectangle(box, radius=18, fill=fill, outline=outline, width=2)
+    d.text((cx, cy + 1), text, font=font(size), fill=text_fill, anchor="mm")
+
+
+def _podio_rows(d: ImageDraw.ImageDraw, img: Image.Image, width: int, y: int,
+                top: list[dict[str, Any]], rest: list[dict[str, Any]]) -> int:
+    """Linhas de pódio no tema quente. top: [{"name","sub","pts","pts_sub"}];
+    rest: [{"idx","label","right"}]. O campeão ganha painel dourado e medalha com anel."""
+    for i, r in enumerate(top, start=1):
+        champ = i == 1
+        box = (56, y, width - 56, y + 100)
+        _soft_shadow(img, box, radius=28, blur=12, dy=6)
+        _rrect(d, box, CHAMP_BG if champ else WARM_PANEL, 28, width=0)
+        _medal(d, 108, y + 50, i)
+        d.text((156, y + 30), r["name"], font=font(30), fill=CREAM, anchor="lm")
+        if r.get("sub"):
+            d.text((156, y + 70), r["sub"], font=font(21), fill=WARM_MUTED, anchor="lm")
+        d.text((width - 80, y + 30), r["pts"], font=font(30),
+               fill=GOLD if champ else CREAM, anchor="rm")
+        if r.get("pts_sub"):
+            d.text((width - 80, y + 70), r["pts_sub"], font=font(21), fill=WARM_MUTED, anchor="rm")
+        y += 114
+    for r in rest:
+        d.text((80, y + 26), r["idx"], font=font(24), fill=WARM_MUTED, anchor="lm")
+        d.text((140, y + 26), r["label"], font=font(25), fill=CREAM, anchor="lm")
+        d.text((width - 80, y + 26), r["right"], font=font(21), fill=WARM_MUTED, anchor="rm")
+        y += 54
+    return y
 
 
 # ---------------------------------------------------------------------------
@@ -379,61 +474,63 @@ def podio_png(title: str, rows: list[dict[str, Any]], *, subtitle: str = "") -> 
     width = 900
     top = rows[:3]
     rest = rows[3:8]
-    row_h = 64
-    height = 148 + len(top) * 96 + (len(rest) * row_h if rest else 0) + 40
-    img = Image.new("RGB", (width, height), BG)
+    height = 148 + len(top) * 114 + len(rest) * 54 + 40
+    img = Image.new("RGBA", (width, height), WARM_BG + (255,))
     d = ImageDraw.Draw(img)
-    y = _header(d, width, title, subtitle)
-    for i, r in enumerate(top, start=1):
-        box = (60, y, width - 60, y + 84)
-        _rrect(d, box, PANEL, 14, width=0)
-        _rank_badge(d, 108, y + 42, i)
-        d.text((150, y + 42), safe_name(r.get("name"), 16), font=font(30), fill=WHITE, anchor="lm")
-        right = (r.get("detail") or "") + (f"  ·  +{r['pts']} pts" if r.get("pts") else "")
-        d.text((width - 84, y + 42), right, font=font(24), fill=MUTED, anchor="rm")
-        y += 96
-    for i, r in enumerate(rest, start=4):
-        d.text((84, y + row_h / 2), f"{i}º", font=font(24), fill=MUTED, anchor="lm")
-        d.text((150, y + row_h / 2), safe_name(r.get("name"), 16), font=font(26), fill=WHITE, anchor="lm")
-        right = (r.get("detail") or "") + (f"  ·  +{r['pts']} pts" if r.get("pts") else "")
-        d.text((width - 84, y + row_h / 2), right, font=font(22), fill=MUTED, anchor="rm")
-        y += row_h
-    return _png(img)
+    y = _warm_header(d, width, title, subtitle)
+    top_n = [{"name": safe_name(r.get("name"), 16),
+              "sub": r.get("detail") or "",
+              "pts": f"+{r['pts']} pts" if r.get("pts") else "",
+              "pts_sub": ""} for r in top]
+    rest_n = [{"idx": f"{i}º",
+               "label": safe_name(r.get("name"), 16),
+               "right": (r.get("detail") or "") + (f"  ·  +{r['pts']} pts" if r.get("pts") else "")}
+              for i, r in enumerate(rest, start=4)]
+    _podio_rows(d, img, width, y, top_n, rest_n)
+    return _png(img.convert("RGB"))
 
 
 def resultado_png(title: str, big: str, *, winner: str | None = None, subtitle: str = "") -> bytes:
-    """Card de resultado: um número/dado em destaque grande + vencedor.
+    """Card de resultado: o número em destaque dentro de um círculo dourado
+    (nada de caixa chapada) + vencedor com estrelinha.
 
     big: o número secreto, o número sorteado ou o dado vencedor (só texto — sem emoji)."""
     width = 900
-    height = 148 + 190 + (70 if winner else 0) + 40
-    img = Image.new("RGB", (width, height), BG)
+    big = str(big)
+    size = 110 if len(big) <= 2 else 80 if len(big) <= 3 else 58
+    height = 148 + 280 + (84 if winner else 0) + 40
+    img = Image.new("RGBA", (width, height), WARM_BG + (255,))
     d = ImageDraw.Draw(img)
-    y = _header(d, width, title, subtitle)
-    box = (width // 2 - 110, y + 10, width // 2 + 110, y + 170)
-    _rrect(d, box, ACCENT, 20, width=0)
-    _center(d, box, str(big), 110, (18, 19, 23))
+    y = _warm_header(d, width, title, subtitle)
+    cx, cy = width // 2, y + 132
+    _soft_shadow(img, (cx - 115, cy - 115, cx + 115, cy + 115), radius=115, blur=18, dy=8)
+    d.ellipse((cx - 115, cy - 115, cx + 115, cy + 115), fill=GOLD)
+    d.ellipse((cx - 99, cy - 99, cx + 99, cy + 99), outline=(255, 225, 160), width=3)
+    d.text((cx, cy + 2), big, font=font(size), fill=(26, 23, 20), anchor="mm")
     if winner:
-        d.text((width / 2, y + 210), f"Vencedor: {safe_name(winner, 18)}", font=font(30), fill=WHITE, anchor="mm")
-    return _png(img)
+        label = f"Vencedor: {safe_name(winner, 18)}"
+        ly = y + 272
+        w = d.textlength(label, font=font(30))
+        _star(d, width / 2 - w / 2 - 28, ly, 12)
+        d.text((width / 2, ly), label, font=font(30), fill=CREAM, anchor="mm")
+    return _png(img.convert("RGB"))
 
 
 def digita_png(show: str, *, title: str = "QUEM DIGITA PRIMEIRO") -> bytes:
     """A frase/código do digita em imagem grande — muito mais legível no celular que
-    <code> pequeno, e a frase não se perde no scroll do grupo."""
+    <code> pequeno, e a frase não se perde no scroll do grupo. Tipografia solta,
+    com filete dourado embaixo, sem bloco quadrado."""
     width = 900
     text = (show or "").strip()
-    img = Image.new("RGB", (width, 148 + 190 + 40), BG)
-    d = ImageDraw.Draw(img)
-    y = _header(d, width, title, "Digite exatamente isto no grupo — o primeiro leva!")
     if " " in text:
-        # frase: quebra em linhas com fonte grande
+        # frase: quebra em linhas com fonte grande e solta
+        _measure = ImageDraw.Draw(Image.new("RGB", (10, 10)))
         words = text.split()
         lines: list[str] = []
         cur = ""
         for w in words:
             trial = f"{cur} {w}".strip()
-            if d.textlength(trial, font=font(46)) <= width - 140:
+            if _measure.textlength(trial, font=font(52)) <= width - 160:
                 cur = trial
             else:
                 if cur:
@@ -442,39 +539,67 @@ def digita_png(show: str, *, title: str = "QUEM DIGITA PRIMEIRO") -> bytes:
         if cur:
             lines.append(cur)
         lines = lines[:3]
-        ly = y + 20
+        height = 148 + len(lines) * 78 + 90
+        img = Image.new("RGBA", (width, height), WARM_BG + (255,))
+        d = ImageDraw.Draw(img)
+        y = _warm_header(d, width, title, "Digite exatamente isto no grupo — o primeiro leva!")
+        ly = y + 24
         for line in lines:
-            d.text((width / 2, ly + 40), line, font=font(46), fill=WHITE, anchor="mm")
-            ly += 64
-    else:
-        _tiles_row(d, list(text.upper()), y + 20, width, YELLOW)
-    return _png(img)
+            d.text((width / 2, ly + 34), line, font=font(52), fill=CREAM, anchor="mm")
+            ly += 78
+        d.rounded_rectangle((width / 2 - 70, ly + 18, width / 2 + 70, ly + 24), radius=3, fill=GOLD)
+        return _png(img.convert("RGB"))
+    img = Image.new("RGBA", (width, 148 + 150 + 40), WARM_BG + (255,))
+    d = ImageDraw.Draw(img)
+    y = _warm_header(d, width, title, "Digite exatamente isto no grupo — o primeiro leva!")
+    _tiles_row(d, list(text.upper()), y + 20, width, GOLD)
+    return _png(img.convert("RGB"))
 
 
 def secreto_barra_png(lo: int, hi: int, *, low: int = 1, high: int = 250, secret: int | None = None) -> bytes:
-    """Barra 1–250 com a faixa atual [lo, hi] destacada. No fim (secret), marca o número."""
+    """Barra 1–250 com a faixa atual [lo, hi] em âmbar sobre trilho quente.
+    Os limites vão em pílulas; no fim (secret), uma estrela dourada marca o número."""
     width = 900
-    height = 148 + 190 + 40
-    img = Image.new("RGB", (width, height), BG)
+    height = 148 + 220 + 40
+    img = Image.new("RGBA", (width, height), WARM_BG + (255,))
     d = ImageDraw.Draw(img)
-    y = _header(d, width, "NÚMERO SECRETO", f"Está entre {lo} e {hi}" if secret is None else f"O número era {secret}")
+    y = _warm_header(d, width, "NÚMERO SECRETO",
+                     f"Está entre {lo} e {hi}" if secret is None else f"O número era {secret}")
     x0, x1 = 90, width - 90
-    by = y + 80
+    by = y + 104
     span = max(1, high - low)
 
     def _x(v: int) -> float:
         return x0 + (min(max(v, low), high) - low) / span * (x1 - x0)
 
-    d.rounded_rectangle((x0, by - 16, x1, by + 16), radius=16, fill=PANEL)
+    # trilho
+    d.rounded_rectangle((x0, by - 18, x1, by + 18), radius=18, fill=WARM_PANEL)
+    # faixa ativa em gradiente âmbar -> dourado (faixa estreita vira um bloco só)
     fx0, fx1 = _x(int(lo)), _x(int(hi))
     if fx1 > fx0:
-        d.rounded_rectangle((fx0, by - 16, fx1, by + 16), radius=16, fill=ACCENT)
-    for v in (low, high):
-        d.text((_x(v), by + 52), str(v), font=font(24), fill=MUTED, anchor="mm")
-    d.text((_x(int(lo)), by - 52), str(lo), font=font(28), fill=WHITE, anchor="mm")
-    d.text((_x(int(hi)), by - 52), str(hi), font=font(28), fill=WHITE, anchor="mm")
+        if fx1 - fx0 < 40:
+            d.rounded_rectangle((fx0, by - 18, fx1, by + 18), radius=18, fill=AMBER)
+        else:
+            steps = max(1, int(fx1 - fx0))
+            for s in range(steps):
+                t = s / max(1, steps - 1)
+                col = tuple(int(a + (b - a) * t) for a, b in zip(TERRA, GOLD))
+                d.line((fx0 + s, by - 17, fx0 + s, by + 17), fill=col)
+            d.ellipse((fx0 - 18, by - 18, fx0 + 18, by + 18), fill=TERRA)
+            d.ellipse((fx1 - 18, by - 18, fx1 + 18, by + 18), fill=GOLD)
     if secret is not None:
+        # no fim só a pílula do número certo (a faixa já fechou, lo/hi não precisam aparecer)
         sx = _x(int(secret))
-        d.ellipse((sx - 12, by - 12, sx + 12, by + 12), fill=(255, 255, 255))
-        d.text((sx, by - 52), str(secret), font=font(30), fill=(255, 210, 63), anchor="mm")
-    return _png(img)
+        _star(d, sx, by, 22, fill=(26, 23, 20))
+        _pill(d, sx, by - 58, str(secret), fill=GOLD, text_fill=(26, 23, 20))
+    else:
+        # pílulas dos limites (afasta se a faixa for estreita demais para não sobrepor)
+        lo_x, hi_x = _x(int(lo)), _x(int(hi))
+        if hi_x - lo_x < 120:
+            lo_x = max(90, lo_x - 60)
+            hi_x = min(width - 90, hi_x + 60)
+        _pill(d, lo_x, by - 58, str(lo), outline=GOLD_DEEP)
+        _pill(d, hi_x, by - 58, str(hi), outline=GOLD_DEEP)
+    d.text((_x(low), by + 52), str(low), font=font(24), fill=WARM_MUTED, anchor="mm")
+    d.text((_x(high), by + 52), str(high), font=font(24), fill=WARM_MUTED, anchor="mm")
+    return _png(img.convert("RGB"))
